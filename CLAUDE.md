@@ -214,7 +214,9 @@ After the pipeline:
   then `_02` (call tables) or `_03` (no significant calls), then `_99`,
   with `{PROJNO}`, `{RUNDIR}` and `{VERSION}` filled in.
   `DELIVERY_ZIP.md` is the email to use, by hand, when the results go
-  out as a ZIP attachment.
+  out as a ZIP attachment. The templates and `DELIVERY_ZIP.md` are not
+  wrapped: each paragraph and list item is one line, so that the email
+  can be pasted into a mail client. Do not wrap them at 72 columns.
 - `seqCNA/bin/rscript.sh seqCNA/plotSeg.R [-r] SEG.rda` re-plots a
   `_seqSeg.rda`; `-r` removes the normal ID from the title.
 
