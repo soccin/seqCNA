@@ -22,6 +22,12 @@ project adheres to
   `cmd.sh.log` record `INPUTS` (pipeline, args, file) and
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 
+### Changed
+- The delivery email (`tmpldeliveryEmail_*.txt`) and `DELIVERY_ZIP.md`
+  put each paragraph and list item on one line. They were wrapped at
+  72 columns, and the line breaks stayed in the text when it was
+  pasted into a mail client. The wording is unchanged.
+
 ### Fixed
 - Sample IDs with `-` (or any other character `make.names` changes)
   failed in POST: `redactDeliverables.R` stopped with "not in
