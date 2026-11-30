@@ -31,6 +31,12 @@ case $GENOME_MD5 in
     echo "b37_dmp"
     ;;
 
+    41f6cc5fbccb9081d64751271f4afa10)
+    # b37 version used by DMP pipeline
+    # these bams have viral contigs in them
+    echo "b37_dmp"
+    ;;
+
     5b4e380a6b4fc3494cfc66c917d41b37)
     # UCSC hg19 /ifs/depot/assemblies/H.sapiens/hg19/hg19.dict
     echo "hg19"
