@@ -6,7 +6,7 @@
 #
 # Jobs are submitted with ~/bin/bsub (the SchedMD openlava shim with local
 # patches: -W in sbatch time format, -M for memory, -o DIR/ for per-job
-# logs) and waited on by job name with ~/bin/bSync.sh.
+# logs) and waited on by job name with bin/bSync (see bSync below).
 #
 # Slurm writes nothing of its own into a job's log, so a job that was
 # OOM-killed, timed out or exited non-zero leaves a log that can look like
@@ -24,20 +24,28 @@ SEQCNA_START=${SEQCNA_START:-$(date -d '-1 hour' +%Y-%m-%dT%H:%M:%S)}
 # bSync JOBNAME
 #
 # Block until no job of this user with exactly that name is pending or
-# running. bSync.sh takes a regex, so anchor it: unanchored, JOBNAME would
+# running. bin/bSync takes a regex, so anchor it: unanchored, JOBNAME would
 # also match JOBNAME<more digits> from a concurrent run.
 #
-# bSync.sh runs in the background and is waited on. scancel and the time
+# bin/bSync is a copy of ~/Code/SLURM/bSync (commit 1d0a706), kept here so
+# that changes to the personal copy cannot break the pipeline. Its exit
+# status (1 job not COMPLETED, 3 squeue or sacct failed) is ignored: under
+# set -e it would end the caller here, before bCheck records which jobs
+# failed. bCheck makes the decision.
+#
+# bin/bSync runs in the background and is waited on. scancel and the time
 # limit send SIGTERM to the batch shell only, and bash runs a trap only
-# after its foreground child exits, so with bSync.sh in the foreground the
+# after its foreground child exits, so with bSync in the foreground the
 # caller's trap never ran before the SIGKILL KillWait (30 s) later. The
 # wait builtin returns as soon as a trapped signal arrives. BSYNC_PID lets
-# the trap stop the orphaned bSync.sh.
+# the trap stop the orphaned bSync.
 #
+SEQCNA_BIN=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
 bSync() {
-    bSync.sh "^$1\$" &
+    "$SEQCNA_BIN/bSync" "^$1\$" &
     BSYNC_PID=$!
-    wait $BSYNC_PID
+    wait $BSYNC_PID || true
 }
 
 # sacctByName JOBNAME
@@ -56,8 +64,8 @@ sacctByName() {
 # job with that name ended in a state other than COMPLETED. NJOBS, when
 # given, is the number of jobs submitted under that name.
 #
-# Neither bSync nor sacct is taken at its word. bSync.sh reads a failed
-# squeue call (controller timeout) as "no jobs left" and returns early,
+# Neither bSync nor sacct is taken at its word. bin/bSync gives up after
+# 3 failed squeue calls (controller timeout) and returns early,
 # so a job sacct still shows as active sends bCheck back into bSync
 # rather than counting as a failure. A failed sacct call, no rows, or
 # fewer rows than NJOBS (accounting lags the queue) is retried every 30 s
