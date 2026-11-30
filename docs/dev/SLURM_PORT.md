@@ -26,7 +26,7 @@ path left (`attic/seqCNA.sh` is reference only).
 | --- | --- | --- |
 | `nohup ./seqCNA/PIPE.sh TARGETTED` (or `bsub`) | `sbatch ./seqCNA/PIPE.sh TARGETTED` | `~/bin/sbatch`, which exports `SBATCH_SCRIPT_DIR` |
 | `bsub` | `~/bin/bsub` | SchedMD openlava shim with local patches |
-| `bSync NAME` | `bSync.sh "^NAME$"` | `~/bin/bSync.sh`, wrapped in `bin/slurmTools.sh` |
+| `bSync NAME` | `bSync "^NAME$"` | `bin/bSync` (copy of `~/Code/SLURM/bSync`), wrapped in `bin/slurmTools.sh` |
 | `parseLSF.py LSF*/* \| fgrep -v Succ` | `bCheck NAME NJOBS` (`sacct` State), `bCheckAll REGEX` | `bin/slurmTools.sh` |
 | `bsub -w "post_done(COUNT)" seqSegment` | COUNT stage, `waitStage`, SEG stage | `PIPE.sh` |
 

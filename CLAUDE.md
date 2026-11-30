@@ -92,7 +92,7 @@ seqCNA/bin/checkRun.sh            # 0 ok, 1 failed, 2 running, 3 sacct failed
 
 `sbatch` is the `~/bin` wrapper; it exports `SBATCH_SCRIPT_DIR`, from
 which `PIPE.sh` finds the checkout. Jobs are submitted with `~/bin/bsub`
-and waited on with `~/bin/bSync.sh`.
+and waited on with `bin/bSync`, a copy of `~/Code/SLURM/bSync`.
 
 The full run can also be started directly (`seqCNA/PIPE.sh TARGETTED`)
 in a shell that outlives it: an interactive job, tmux, nohup. `PIPE.sh`
@@ -252,6 +252,8 @@ directory) and `SNAME` (invoked name) and runs
   versions").
 - `getRelease.sh`: prints the release from `VERSION.md`.
   `readme2yaml.R`: `project.yaml` for `delivery.sh`.
+- `bSync`: copy of `~/Code/SLURM/bSync` (commit 1d0a706); not
+  `~/bin`, so a change there cannot break a run.
 - `slurmTools.sh`: `bSync`, `bCheck`, `bCheckAll`, `bKill`,
   `failedJobsMessage`. ChIP-seq's file with `CHIP_` -> `SEQCNA_`; keep
   them in step.
@@ -385,7 +387,7 @@ tree is dirty).
 
 ## Environment dependencies
 
-- `~/bin/sbatch`, `~/bin/bsub`, `~/bin/bSync.sh`: the personal Slurm
+- `~/bin/sbatch`, `~/bin/bsub`: the personal Slurm
   wrappers, as in ATAC-seq and ChIP-seq.
   `docs/dev/IRIS_CLUSTER_INFO.md`.
 - `module load R/4.5.1_nds` (personal module in `~/.modules`) before
