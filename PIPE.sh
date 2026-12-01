@@ -1232,7 +1232,14 @@ fi
 # Stage 5: POST, one job: deliverables directory $PROJNO/ with the IGV
 # seg, gene calls and the PDF of the plots.
 #
-seqSub POST all SLURM.04.POST SHORT "-n 1 -M 8G" \
+# Memory grows with the number of best pairs: getGeneCalls joins every
+# annotation row against the segments of all pairs at once. Measured
+# 2026-12-01: 500 Exome pairs peaked at 17.2 GB (job 16024058; the fixed
+# 8G of job 15879564 was OOM-killed), about 34 MB per pair. 8 GB plus
+# 100 MB per pair, rounded up to whole GB, is a 3x margin.
+#
+POST_MEM_GB=$(( 8 + (nBest * 100 + 999) / 1000 ))
+seqSub POST all SLURM.04.POST SHORT "-n 1 -M ${POST_MEM_GB}G" \
     $SDIR/postProcess.sh $ASSAY $PROJNO
 
 waitStage POST

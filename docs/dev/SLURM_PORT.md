@@ -39,7 +39,7 @@ path left (`attic/seqCNA.sh` is reference only).
 | COUNT | one per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | `runClass`, 1 min/GB | `-n 2 -M 8G` |
 | SEG | one per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-n 2 -M 8G` |
 | BEST | control job | `selectBestMatch out`, `outAll/` hard links, prune `out/` | | | |
-| POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M 8G` |
+| POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M`, 8 GB + 100 MB per best pair (17.2 GB peak at 500 pairs) |
 | DELIVERABLES, STAGING | control job | file checks, `bCheckAll`, `COMPLETED` | | | |
 
 Job names are `qseqCNA_<STAGE>_<pid>`; every `sacct` query is bounded
