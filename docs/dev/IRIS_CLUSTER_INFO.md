@@ -39,7 +39,7 @@ The pipeline depends on them, as ATAC-seq and ChIP-seq do.
 |---|---|
 | `~/bin/sbatch` | Writes a temp copy of the batch script with `export SBATCH_SCRIPT_DIR=<dir of the script>` inserted after the `#SBATCH` header, then calls `/usr/bin/sbatch`. `PIPE.sh` takes `SDIR` from it. Resolves symlinks (`readlink -f`), so `seqCNA -> ../seqCNA` works. |
 | `~/bin/bsub` | SchedMD LSF-to-Slurm shim, patched: `-W` to `-t` (sbatch time format, so `-W 24:00` is 24 minutes), `-M` to `--mem`, `-n` to `-c`, `-o DIR/` to `DIR/%j.out`, partition from the run time. `-w` maps to `afterok` and needs numeric ids; not used. |
-| `~/bin/bSync.sh REGEX` | Polls `squeue` until no job of the user matches the name regex. |
+| `bin/bSync REGEX` | In the repo: a copy of `~/Code/SLURM/bSync` (commit 1d0a706), which replaced `~/bin/bSync.sh`. Polls `squeue` until no job of the user matches the name regex, then prints any job that did not end COMPLETED; exit 1 then, 3 after 3 failed `squeue` or `sacct` calls. `slurmTools.sh` ignores the exit status; `bCheck` decides. |
 
 ## Filesystems
 

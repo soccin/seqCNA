@@ -26,7 +26,7 @@ path left (`attic/seqCNA.sh` is reference only).
 | --- | --- | --- |
 | `nohup ./seqCNA/PIPE.sh TARGETTED` (or `bsub`) | `sbatch ./seqCNA/PIPE.sh TARGETTED` | `~/bin/sbatch`, which exports `SBATCH_SCRIPT_DIR` |
 | `bsub` | `~/bin/bsub` | SchedMD openlava shim with local patches |
-| `bSync NAME` | `bSync.sh "^NAME$"` | `~/bin/bSync.sh`, wrapped in `bin/slurmTools.sh` |
+| `bSync NAME` | `bSync "^NAME$"` | `bin/bSync` (copy of `~/Code/SLURM/bSync`), wrapped in `bin/slurmTools.sh` |
 | `parseLSF.py LSF*/* \| fgrep -v Succ` | `bCheck NAME NJOBS` (`sacct` State), `bCheckAll REGEX` | `bin/slurmTools.sh` |
 | `bsub -w "post_done(COUNT)" seqSegment` | COUNT stage, `waitStage`, SEG stage | `PIPE.sh` |
 
@@ -39,7 +39,7 @@ path left (`attic/seqCNA.sh` is reference only).
 | COUNT | one per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | `runClass`, 1 min/GB | `-n 2 -M 8G` |
 | SEG | one per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-n 2 -M 8G` |
 | BEST | control job | `selectBestMatch out`, `outAll/` hard links, prune `out/` | | | |
-| POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M 8G` |
+| POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M`, 8 GB + 100 MB per best pair (17.2 GB peak at 500 pairs) |
 | DELIVERABLES, STAGING | control job | file checks, `bCheckAll`, `COMPLETED` | | | |
 
 Job names are `qseqCNA_<STAGE>_<pid>`; every `sacct` query is bounded
