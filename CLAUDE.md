@@ -51,7 +51,9 @@ The pipeline runs from a project directory with this repo checked out
 (or linked) as `seqCNA/` inside it. All outputs go to the current
 directory. One run per project directory, except that a run that
 failed in CHECK (nothing submitted) can be fixed and submitted again
-there.
+there. To rerun, remove everything from the earlier run except
+`bamRelabel/`: FIX reuses each relabeled BAM that is complete and
+newer than its source (`reusable()` in `fixChromosomeNames.sh`).
 
 Required inputs in the project directory:
 - the BAMs, each with a `.bai`, from one of (`INPUTS=` in
@@ -139,8 +141,14 @@ be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
 2. FIX, one job per BAM: `fixChromosomeNames.sh` writes
    `bamRelabel/<base>/<base>__relabel.bam` with `chr` stripped from
    contig names. b37 BAMs are symlinked with their index instead. Logs
-   in `SLURM.01.FIX/`.
-3. After FIX: `tumorBams`, `normalBams` from the relabeled BAMs; the
+   in `SLURM.01.FIX/`. An existing output is reused if it passes
+   `reusable()`: a symlink must point at the source BAM; a copy must
+   be newer than the source, indexed, and pass `samtools quickcheck`.
+   Otherwise it is removed and rebuilt. A new copy is written under a
+   `.partial` name and moved into place when complete.
+3. After FIX: `tumorBams`, `normalBams` from the relabeled paths of
+   this run's input BAMs (`out/pipeline_info/relabeledBams.txt`), not
+   from everything in `bamRelabel/`; the
    `GENOME=` argument from the relabeled tumor's tag; the pair list
    `out/pipeline_info/pairs.tsv` (PAIR, TUMOR_BAM, NORMAL_BAM, ODIR,
    TUMOR, NORMAL) for every tumor x normal;

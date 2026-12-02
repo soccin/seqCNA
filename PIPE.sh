@@ -612,9 +612,12 @@ fatal() {
 #
 # One run per project directory; PIPE.sh is not built to be rerun. A
 # second run would overwrite the first run's status file and job
-# manifest, and the stages write into out/, outAll/ and bamRelabel/, so
-# the earlier run's output would be mixed into this one. Stop before
-# anything is written if the directory holds any of these. LSF and
+# manifest, and the stages write into out/ and outAll/, so the earlier
+# run's output would be mixed into this one. Stop before anything is
+# written if the directory holds any of these. bamRelabel/ is not a
+# sign: to rerun, remove everything else and keep it. FIX reuses each
+# relabeled BAM that passes the checks in fixChromosomeNames.sh, and
+# only this run's BAMs are selected from it. LSF and
 # LSF.FIX are the log directories of LSF-era runs. SLURM.CTRL itself is
 # not a sign: Slurm creates it for this job's log. A control job that
 # Slurm requeues after a node failure also stops here, on the records of
@@ -629,7 +632,7 @@ fatal() {
 failedInCheck() {
     local f
 
-    for f in out outAll bamRelabel LSF LSF.FIX; do
+    for f in out outAll LSF LSF.FIX; do
         if [ -e "$f" ]; then
             return 1
         fi
@@ -650,7 +653,7 @@ checkPreviousRun() {
     local found=""
     local f
 
-    for f in $RUNSTATUS $JOBS out outAll bamRelabel LSF LSF.FIX; do
+    for f in $RUNSTATUS $JOBS out outAll LSF LSF.FIX; do
         if [ -e "$f" ]; then
             found="$found $f"
         fi
@@ -1103,8 +1106,14 @@ waitStage FIX
 # the case table of the retired seqCNA.sh; keep it consistent with
 # GenomeData/getGenomeBuildBAM.sh and the ASSAY choice above.
 #
-ls bamRelabel/*/*.bam | fgrep -f tumors >tumorBams
-ls bamRelabel/*/*.bam | fgrep -f normals >normalBams
+# Only this run's BAMs: bamRelabel/ can hold relabeled BAMs from an
+# earlier run that are not inputs of this one.
+#
+for BAM in $BAMS; do
+    relabeledBam $BAM
+done >$INFODIR/relabeledBams.txt
+fgrep -f tumors $INFODIR/relabeledBams.txt >tumorBams || true
+fgrep -f normals $INFODIR/relabeledBams.txt >normalBams || true
 
 nTumBams=$(wc -l <tumorBams)
 nNormBams=$(wc -l <normalBams)
