@@ -48,14 +48,56 @@ bSync() {
     wait $BSYNC_PID || true
 }
 
+# expandArrayRows
+#
+# Filter for sacct -P output: a row for array tasks that have not
+# started is one row with a task range, ID_[1-5,8%100]; print it once per
+# task as ID_1 ... ID_5, ID_8, with the other fields unchanged (%N, the
+# throttle, is dropped). Other rows pass through. Every caller then has
+# one row per task, as for a plain job.
+#
+expandArrayRows() {
+    awk -F'|' -v OFS='|' '
+        $1 ~ /^[0-9]+_\[/ {
+            base = $1
+            sub(/_\[.*/, "", base)
+            spec = $1
+            sub(/^[0-9]+_\[/, "", spec)
+            sub(/\].*/, "", spec)
+            sub(/%.*/, "", spec)
+            n = split(spec, parts, ",")
+            for (i = 1; i <= n; i++) {
+                if (split(parts[i], ab, "-") == 2) {
+                    lo = ab[1]; hi = ab[2]
+                } else {
+                    lo = parts[i]; hi = parts[i]
+                }
+                for (t = lo + 0; t <= hi + 0; t++) {
+                    $1 = base "_" t
+                    print
+                }
+            }
+            next
+        }
+        { print }
+    '
+}
+
 # sacctByName JOBNAME
 #
-# One line per job with that name since SEQCNA_START:
+# One line per job, or per array task, with that name since
+# SEQCNA_START:
 #   JobID|JobName|State|ExitCode|Elapsed
 #
+# Returns 1 if sacct fails (the pipe would hide it).
+#
 sacctByName() {
-    sacct -X -n -P -u "$USER" -S "$SEQCNA_START" --name="$1" \
-        --format=JobID,JobName,State,ExitCode,Elapsed
+    local out
+    out=$(sacct -X -n -P -u "$USER" -S "$SEQCNA_START" --name="$1" \
+              --format=JobID,JobName,State,ExitCode,Elapsed) || return 1
+    if [ -n "$out" ]; then
+        printf '%s\n' "$out" | expandArrayRows
+    fi
 }
 
 # bCheck JOBNAME [NJOBS]
@@ -214,6 +256,7 @@ failedJobsMessage() {
 bCheckAll() {
     sacct -X -n -P -u "$USER" -S "$SEQCNA_START" \
         --format=JobID,JobName,State,ExitCode,Elapsed \
+        | expandArrayRows \
         | awk -F'|' -v re="$1" \
             '$2 ~ re && $3 !~ /^COMPLETED/ {printf "    %-10s %-14s %-8s %-10s %s\n", $1, $3, $4, $5, $2}'
 }
@@ -222,10 +265,11 @@ bCheckAll() {
 #
 # scancel every queued or running job of this user whose name matches
 # REGEX. PIPE.sh calls it from its EXIT trap so an aborted run does not
-# leave the rest of the stage in the queue.
+# leave the rest of the stage in the queue. %F is the array job id (the
+# job id of a plain job), so one scancel per array covers all its tasks.
 #
 bKill() {
-    squeue -h -u "$USER" -o "%i %j" \
-        | awk -v re="$1" '$2 ~ re {print $1}' \
+    squeue -h -u "$USER" -o "%F %j" \
+        | awk -v re="$1" '$2 ~ re && !seen[$1]++ {print $1}' \
         | xargs -r scancel
 }

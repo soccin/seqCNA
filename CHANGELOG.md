@@ -23,6 +23,16 @@ project adheres to
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 
 ### Changed
+- COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
+  at most 10,000 tasks per array) instead of one job per pair. At
+  25,000 pairs each stage took about 3.5 hours just to submit, because
+  slurmctld allows each user 2 requests a second; the jobs themselves
+  ran 1 to 3 minutes. New `bin/runArrayTask.sh` runs one task's line
+  of `SLURM.CTRL/<STAGE>.<n>.tasks`. `jobs.tsv` has one row per task
+  (`<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`).
+  `slurmTools.sh` gains `expandArrayRows` for sacct rows of tasks that
+  have not started; `bKill` cancels by array id; `checkRun.sh` queries
+  sacct by array id. FIX and POST are unchanged.
 - The pair list is built with one `getSampleTag.sh` call per BAM, not
   one per pair. At 1,000 tumors x 25 normals the per-pair calls took
   about an hour (25,000 x 0.13 s) before the first COUNT job was

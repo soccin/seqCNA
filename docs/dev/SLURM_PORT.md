@@ -36,8 +36,8 @@ path left (`attic/seqCNA.sh` is reference only).
 | --- | --- | --- | --- | --- | --- |
 | CHECK | control job | inputs, genome, tumors/normals, project id | | | |
 | FIX | one per BAM | `fixChromosomeNames.sh BAM` | `SLURM.01.FIX` | SHORT | `-n 1 -M 4G` |
-| COUNT | one per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | SHORT | `-n 2 -M 8G` |
-| SEG | one per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-n 2 -M 8G` |
+| COUNT | array task per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | SHORT | `-c 2 --mem=8G` |
+| SEG | array task per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-c 2 --mem=8G` |
 | BEST | control job | `selectBestMatch out`, `outAll/` hard links, prune `out/` | | | |
 | POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M`, 8 GB + 100 MB per best pair (17.2 GB peak at 500 pairs) |
 | DELIVERABLES, STAGING | control job | file checks, `bCheckAll`, `COMPLETED` | | | |
@@ -45,6 +45,35 @@ path left (`attic/seqCNA.sh` is reference only).
 Job names are `qseqCNA_<STAGE>_<pid>`; every `sacct` query is bounded
 by `SEQCNA_START`. The control job: `cmobic_cpu`, `--qos=priority`,
 3 days, `-c 2 --mem=16G`, log `SLURM.CTRL/<jobid>.out`.
+
+### Job arrays for COUNT and SEG
+
+FIX and POST are submitted one job at a time through `~/bin/bsub`.
+COUNT and SEG were too, until a 25,000-pair run (2026-12-01, 1,000
+tumors x 25 normals) showed that submission, not compute, set the
+pace: COUNT took 3 h 33 min to submit (1.96 jobs/s) and SEG 3 h 28
+min, while the jobs ran 146 s and 51 s on average and the last of each
+ended within 2 minutes of its submission. slurmctld rate-limits each
+user (`SlurmctldParameters rl_enable,rl_bucket_size=30,
+rl_refill_rate=2,rl_refill_period=1`): after a burst of 30 requests, 2
+a second.
+
+`seqSubArray` in `PIPE.sh` now submits them as arrays with
+`/usr/bin/sbatch --array=1-N` (bsub has no array option), at most
+10,000 tasks per array (`MaxArraySize` is 10001), so 25,000 pairs take
+3 sbatch calls. Partition, time and qos are those of the walltime
+class, set as bsub sets them; the resource options are sbatch ones.
+Each line of `SLURM.CTRL/<STAGE>.<n>.tasks` is one task's command;
+`bin/runArrayTask.sh` runs line `$SLURM_ARRAY_TASK_ID` through
+`runStage.sh`. Logs are `<logdir>/%A_%a.out` and `jobs.tsv` has one
+row per task with id `<arrayid>_<task>`, so `failedJobsMessage` and
+`checkRun.sh` match tasks to samples and logs as before.
+
+sacct -X shows tasks that have not started as one row, `ID_[1-500]`.
+`expandArrayRows` in `slurmTools.sh` turns it into one row per task
+for `bCheck` (row count against the number of tasks), `bCheckAll` and
+`checkRun.sh` (which asks sacct for each array id once). `bKill`
+cancels by array id (`squeue %F`).
 
 ## Flag translation
 

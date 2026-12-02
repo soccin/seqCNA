@@ -510,7 +510,8 @@ RUNRE="^${TAG}_.*_$$\$"
 #                        file stays at RUNNING and checkRun.sh finds the
 #                        control job dead in sacct.
 #
-#   SLURM.CTRL/jobs.tsv  one line per stage job: job id, stage, sample
+#   SLURM.CTRL/jobs.tsv  one line per stage job or array task: job id
+#                        (<arrayid>_<task> for a task), stage, sample
 #                        and log path, written at submission.
 #
 #   out/pipeline_info/   pairs.tsv (PAIR, TUMOR_BAM, NORMAL_BAM, ODIR,
@@ -979,6 +980,79 @@ seqSub() {
 }
 
 #
+# seqSubArray STAGE LOGDIR CLASS "SBATCH_OPTS" TASKS
+#
+# Submit one job array task per line of TASKS (SAMPLE<TAB>CMD ARG ...),
+# all named ${TAG}_STAGE_$$, and record each task in $JOBS as
+# <arrayid>_<task> with its log LOGDIR/<arrayid>_<task>.out.
+#
+# Used for the per-pair stages. One sbatch call per pair took 3.5 hours
+# for 25,000 pairs: slurmctld limits each user to 2 requests a second
+# after a burst of 30 (SlurmctldParameters rl_*), and the jobs ran as
+# fast as they were submitted. One call per array takes seconds. An
+# array holds at most MaxArraySize - 1 = 10,000 tasks (numbered from 1),
+# so TASKS is split into chunks of ARRAY_MAX lines, each with its task
+# file SLURM.CTRL/STAGE.<chunk>.tasks (the commands only), read by
+# bin/runArrayTask.sh.
+#
+# /usr/bin/sbatch is called directly, as bsub calls it (not the
+# ~/bin/sbatch wrapper): ~/bin/bsub has no --array. The partition,
+# time and qos follow the walltime classes above, as bsub sets them.
+# SBATCH_OPTS are sbatch options (-c, --mem), not bsub ones.
+#
+ARRAY_MAX=10000
+
+seqSubArray() {
+    local stage=$1
+    local logdir=$2
+    local class=$3
+    local opts=$4
+    local tasks=$5
+    local ntasks nchunks chunk first taskfile n out jobid
+    local sched=()
+
+    case $class in
+        SHORT)
+            sched=(-t $SHORT_W -p cmobic_short,cpushort)
+            ;;
+        LONG)
+            sched=(-t $LONG_W -p cmobic_cpu --qos=priority)
+            ;;
+        *)
+            fatal "bad class [$class] for stage $stage"
+            ;;
+    esac
+
+    mkdir -p $logdir
+    ntasks=$(wc -l <$tasks)
+    nchunks=$(( (ntasks + ARRAY_MAX - 1) / ARRAY_MAX ))
+
+    for (( chunk = 1; chunk <= nchunks; chunk++ )); do
+        first=$(( (chunk - 1) * ARRAY_MAX + 1 ))
+        taskfile=SLURM.CTRL/$stage.$chunk.tasks
+        tail -n +$first $tasks | head -n $ARRAY_MAX | cut -f2- >$taskfile
+        n=$(wc -l <$taskfile)
+
+        if ! out=$(/usr/bin/sbatch --parsable --array=1-$n -J ${TAG}_${stage}_$$ \
+                       -o $logdir/%A_%a.out "${sched[@]}" $opts \
+                       --wrap="$SDIR/bin/runArrayTask.sh $(realpath $taskfile)" 2>&1); then
+            echo "$out"
+            fatal "sbatch failed for stage $stage array $chunk of $nchunks"
+        fi
+        jobid=${out%%;*}
+        if ! [[ $jobid =~ ^[0-9]+$ ]]; then
+            echo "$out"
+            fatal "no job id in sbatch output for stage $stage array $chunk of $nchunks"
+        fi
+        echo "$stage array $chunk of $nchunks: job $jobid, $n tasks ($taskfile)"
+
+        tail -n +$first $tasks | head -n $ARRAY_MAX \
+            | awk -F'\t' -v OFS='\t' -v id=$jobid -v s=$stage -v d=$logdir \
+                '{print id "_" NR, s, $1, d "/" id "_" NR ".out"}' >>$JOBS
+    done
+}
+
+#
 # waitStage STAGE
 #
 # Block until every ${TAG}_STAGE_$$ job is done, then abort the run if any
@@ -1147,30 +1221,32 @@ writeRunStatus
 writeCmdLog
 
 #
-# Stage 2: COUNT, one job per pair: binned, GC-corrected counts.
+# Stage 2: COUNT, one array task per pair: binned, GC-corrected counts.
 #
 while IFS=$'\t' read -r sID tumor normal oDir _; do
-    seqSub COUNT $sID SLURM.02.COUNT SHORT "-n 2 -M 8G" \
-        $SDIR/getPairedCounts GENOME=$GENOME NORMAL=$normal TUMOR=$tumor \
-            ODIR=$oDir SAMPLEID=$sID
-done < <(awk 'NR > 1' $PAIRS_TSV)
+    printf '%s\t%s\n' $sID "$SDIR/getPairedCounts GENOME=$GENOME NORMAL=$normal TUMOR=$tumor ODIR=$oDir SAMPLEID=$sID"
+done < <(awk 'NR > 1' $PAIRS_TSV) >SLURM.CTRL/COUNT.tasks.tsv
+
+seqSubArray COUNT SLURM.02.COUNT SHORT "-c 2 --mem=8G" SLURM.CTRL/COUNT.tasks.tsv
 
 waitStage COUNT
 
 #
-# Stage 3: SEG, one job per pair: segmentation, clustering, plot. With
-# TUMORID, seqSegment also writes the plot titled with the tumor id only
-# (<pair>_seqSeg.redacted.png), from which POST builds the PDF.
+# Stage 3: SEG, one array task per pair: segmentation, clustering, plot.
+# With TUMORID, seqSegment also writes the plot titled with the tumor id
+# only (<pair>_seqSeg.redacted.png), from which POST builds the PDF.
 #
+: >SLURM.CTRL/SEG.tasks.tsv
 while IFS=$'\t' read -r sID tumor normal oDir tumorId _; do
     COUNTS=$oDir/${sID}_Counts.rda
     if [ ! -s "$COUNTS" ]; then
         fatal "no COUNT output [$COUNTS]"
     fi
-    seqSub SEG $sID SLURM.03.SEG SHORT "-n 2 -M 8G" \
-        $SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS \
-            TUMORID=$tumorId
+    printf '%s\t%s\n' $sID "$SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS TUMORID=$tumorId" \
+        >>SLURM.CTRL/SEG.tasks.tsv
 done < <(awk 'NR > 1' $PAIRS_TSV)
+
+seqSubArray SEG SLURM.03.SEG SHORT "-c 2 --mem=8G" SLURM.CTRL/SEG.tasks.tsv
 
 waitStage SEG
 

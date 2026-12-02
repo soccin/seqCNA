@@ -126,9 +126,16 @@ running postProcess.sh directly.
 
 PIPE.sh is the Slurm control job (`#SBATCH` header: `cmobic_cpu`,
 `--qos=priority`, 3 days, log `SLURM.CTRL/<jobid>.out`). Each stage is
-fanned out with `seqSub` (`bin/slurmTools.sh`) through `bin/runStage.sh`
-and waited on with `waitStage` = `bSync` + `bCheck` (sacct State must
-be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
+fanned out through `bin/runStage.sh` and waited on with `waitStage` =
+`bSync` + `bCheck` (sacct State must be `COMPLETED`). Job names are
+`qseqCNA_<STAGE>_<pid>`. FIX and POST are one job each per item
+(`seqSub`, through `~/bin/bsub`). COUNT and SEG are Slurm job arrays
+(`seqSubArray`, `/usr/bin/sbatch --array`): one sbatch call per
+10,000 pairs instead of one per pair, because slurmctld limits each
+user to 2 requests a second (25,000 single submissions took 3.5
+hours). Each line of `SLURM.CTRL/<STAGE>.<n>.tasks` is one task's
+command, run by `bin/runArrayTask.sh`; `jobs.tsv` has one row per
+task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
 
 0. First step, before any run record: write `samples` if absent; stop
    with exit 0 if `tumors` or `normals` is missing or empty.
@@ -155,9 +162,9 @@ be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
    `out/pipeline_info/cmd.sh.log`. A sample in both `tumors` and
    `normals` is allowed; its self-pair is skipped, and every tumor needs
    one normal other than itself.
-4. COUNT, one job per pair: `getPairedCounts`. Always SHORT
+4. COUNT, one array task per pair: `getPairedCounts`. Always SHORT
    (0.33 min/GB). Logs in `SLURM.02.COUNT/`.
-5. SEG, one job per pair: `seqSegment` on the `_Counts.rda`, with
+5. SEG, one array task per pair: `seqSegment` on the `_Counts.rda`, with
    `TUMORID=<tumor>` so that it also writes the plot titled with the
    tumor ID only (`_seqSeg.redacted.png`). Logs in `SLURM.03.SEG/`.
 6. BEST (control job): `selectBestMatch out` keeps, for each tumor in
@@ -266,9 +273,15 @@ directory) and `SNAME` (invoked name) and runs
   `~/bin`, so a change there cannot break a run.
 - `slurmTools.sh`: `bSync`, `bCheck`, `bCheckAll`, `bKill`,
   `failedJobsMessage`. ChIP-seq's file with `CHIP_` -> `SEQCNA_`; keep
-  them in step.
-- `runStage.sh`: per-job `TMPDIR`, exit trailer. `checkRun.sh`: verdict
-  from the status file, sacct and the trailers.
+  them in step, except for the array support seqCNA added:
+  `expandArrayRows` (sacct shows array tasks that have not started as
+  one row, `ID_[1-500]`; it prints one row per task), used by
+  `sacctByName`, `bCheckAll` and `checkRun.sh`; `bKill` cancels by
+  array id (`squeue %F`).
+- `runStage.sh`: per-job `TMPDIR`, exit trailer. `runArrayTask.sh`:
+  runs line `$SLURM_ARRAY_TASK_ID` of a task file through
+  `runStage.sh`. `checkRun.sh`: verdict from the status file, sacct
+  and the trailers.
 
 ### Argument parsing
 
