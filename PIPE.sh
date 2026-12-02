@@ -1203,8 +1203,14 @@ waitStage SEG
 # pairing.tsv, one best pair per tumor, with the tumor and normal ids
 # from pairs.tsv. POST uses pairing.tsv to replace the pair ids in the
 # deliverables by tumor ids. The full set of pairs is hard-linked into
-# outAll/, then the non-best pair directories are removed from out/. The match is on whole lines: as a
-# substring match, the best pair ..._s_N1 would also keep ..._s_N10.
+# outAll/, then the non-best pair directories are removed from out/. The
+# match is on whole lines: as a substring match, the best pair ..._s_N1
+# would also keep ..._s_N10.
+#
+# The pair directories are listed with find, not a glob given to ls: at
+# 25,000 pairs the glob is longer than ARG_MAX, ls fails, and nothing is
+# pruned. POST reads every pair directory in out/, so the count is
+# checked after the prune.
 #
 setStage BEST
 
@@ -1223,9 +1229,16 @@ fi
 mkdir outAll
 rsync -a --link-dest=../out out/ outAll
 
-PRUNE=$(ls -d out/*/*/* | grep -vxFf bestMatches____out || true)
+PAIRDIRS=$(find out -mindepth 3 -maxdepth 3 -type d) \
+    || fatal "cannot list the pair directories in out/"
+PRUNE=$(echo "$PAIRDIRS" | grep -vxFf bestMatches____out || true)
 if [ -n "$PRUNE" ]; then
-    echo "$PRUNE" | xargs -t rm -rf
+    echo "$PRUNE" | xargs rm -rf
+    echo "pruned $(echo "$PRUNE" | wc -l) non-best pair directories from out/"
+fi
+nLeft=$(find out -mindepth 3 -maxdepth 3 -type d | wc -l)
+if [ "$nLeft" != "$nBest" ]; then
+    fatal "out/ holds $nLeft pair directories after the prune, expected $nBest"
 fi
 
 #

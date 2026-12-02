@@ -33,6 +33,15 @@ project adheres to
   pasted into a mail client. The wording is unchanged.
 
 ### Fixed
+- Very large runs failed in POST. BEST listed the pair directories
+  with `ls -d out/*/*/*`; past `ARG_MAX` (2,097,152 bytes) `ls` fails,
+  `|| true` hid it, and no pair directory was removed from `out/`. POST then ran on every pair and `getGeneCalls`
+  crashed in `foverlaps` (more than 2^31 rows). `PIPE.sh` now lists
+  them with `find`, stops if the listing fails, and stops if `out/`
+  does not hold one pair directory per tumor after the prune. Found on
+  a 1,000 tumor x 25 normal run (25,000 pairs); a 12,500-pair run was
+  under the limit. The prune no longer prints every removed path, only
+  the count.
 - Sample IDs with `-` (or any other character `make.names` changes)
   failed in POST: `redactDeliverables.R` stopped with "not in
   pairing.tsv". `DNAcopy::CNA` builds a data frame with
