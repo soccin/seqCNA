@@ -159,7 +159,9 @@ be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
    the normals: it stays in the run directory and is not delivered.
    `out/` is hard-linked to `outAll/`, then the non-best pair
    directories are deleted from `out/` (whole-line match against
-   `bestMatches____out`).
+   `bestMatches____out`). The pair directories are listed with `find`,
+   never a glob passed to `ls` (25,000 pairs exceed `ARG_MAX`); the
+   run stops unless `out/` then holds one pair directory per tumor.
 7. POST, one job: `postProcess.sh <Assay> <ProjNo>` copies the PNGs
    (pair IDs, for checking; not delivered) to `<ProjNo>/`, concatenates
    the `.seg` files into `<ProjNo>___IGV.seg` (in `find` order, not
