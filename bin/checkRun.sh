@@ -79,14 +79,23 @@ ACTIVE_RE='^(PENDING|RUNNING|SUSPENDED|COMPLETING|CONFIGURING|REQUEUED|RESIZING|
 # Stage jobs: sacct is the authority; the log trailer is the fallback for
 # jobs sacct has purged. "CANCELLED by 12345" keeps only the first word.
 
+#
+# The COUNT and SEG tasks are array tasks, <arrayid>_<task> in jobs.tsv.
+# sacct is asked for each array id once (it returns every task), and
+# expandArrayRows (bin/slurmTools.sh) gives tasks that have not started
+# a row each.
+#
+source "$(cd "$(dirname "$0")" && pwd)/slurmTools.sh"
+
 NJOBS=0
 JOBREPORT=""
 SACCT_FAILED=0
 if [ -e "$JOBS" ]; then
-    IDS=$(awk -F'\t' '/^#/ {next} NF > 0 {print $1}' "$JOBS" | tr '\n' ',' | sed 's/,$//')
+    IDS=$(awk -F'\t' '/^#/ {next} NF > 0 {sub(/_.*/, "", $1); if (!seen[$1]++) print $1}' "$JOBS" \
+              | tr '\n' ',' | sed 's/,$//')
     if [ -n "$IDS" ]; then
         if SACCT=$(sacct -X -n -P -j "$IDS" --format=JobID,State,ExitCode,Elapsed 2>/dev/null); then
-            SACCT=$(printf '%s\n' "$SACCT" | tr '|' '\t')
+            SACCT=$(printf '%s\n' "$SACCT" | expandArrayRows | tr '|' '\t')
         else
             SACCT=""
             SACCT_FAILED=1

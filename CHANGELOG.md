@@ -23,6 +23,25 @@ project adheres to
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 
 ### Changed
+- COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
+  at most 10,000 tasks per array) instead of one job per pair. At
+  25,000 pairs each stage took about 3.5 hours just to submit, because
+  slurmctld allows each user 2 requests a second; the jobs themselves
+  ran 1 to 3 minutes. New `bin/runArrayTask.sh` runs one task's line
+  of `SLURM.CTRL/<STAGE>.<n>.tasks`. `jobs.tsv` has one row per task
+  (`<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`).
+  `slurmTools.sh` gains `expandArrayRows` for sacct rows of tasks that
+  have not started; `bKill` cancels by array id; `checkRun.sh` queries
+  sacct by array id. FIX and POST are unchanged.
+- The pair list is built with one `getSampleTag.sh` call per BAM, not
+  one per pair. At 1,000 tumors x 25 normals the per-pair calls took
+  about an hour (25,000 x 0.13 s) before the first COUNT job was
+  submitted; now about two minutes. `pairs.tsv` is unchanged.
+- COUNT jobs are always SHORT. `runClass`, `RATE_COUNT` and
+  `SEQCNA_SHORT_MAX_MIN` are removed. COUNT runs at about 0.33 min/GB
+  of input, so a pair would need about 360 GB to reach the SHORT
+  walltime (1:59:00), and the per-pair `stat` calls added work to
+  every submission.
 - The POST job asks for 8 GB plus 100 MB per best pair, rounded up to
   whole GB, instead of a fixed 8 GB. `getGeneCalls` joins the
   annotation against the segments of all pairs at once; a 500-pair
@@ -33,6 +52,18 @@ project adheres to
   pasted into a mail client. The wording is unchanged.
 
 ### Fixed
+- Relabeled BAMs can be reused again. Since the Slurm port,
+  `PIPE.sh` refused a directory holding `bamRelabel/`, so a rerun
+  rebuilt every relabeled BAM. Now only the run records, `out/` and
+  `outAll/` stop a rerun. `fixChromosomeNames.sh` reuses an existing
+  output only if it is complete: a symlink must point at the source
+  BAM; a copy must be newer than the source, indexed, and pass
+  `samtools quickcheck`. Anything else is removed and rebuilt. New
+  copies are written under a `.partial` name and moved into place,
+  so a killed FIX job no longer leaves a truncated BAM that looks
+  finished. `tumorBams` and `normalBams` come from this run's input
+  BAMs (`out/pipeline_info/relabeledBams.txt`), not from every BAM
+  in `bamRelabel/`.
 - Very large runs failed in POST. BEST listed the pair directories
   with `ls -d out/*/*/*`; past `ARG_MAX` (2,097,152 bytes) `ls` fails,
   `|| true` hid it, and no pair directory was removed from `out/`. POST then ran on every pair and `getGeneCalls`

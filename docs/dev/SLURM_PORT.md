@@ -36,8 +36,8 @@ path left (`attic/seqCNA.sh` is reference only).
 | --- | --- | --- | --- | --- | --- |
 | CHECK | control job | inputs, genome, tumors/normals, project id | | | |
 | FIX | one per BAM | `fixChromosomeNames.sh BAM` | `SLURM.01.FIX` | SHORT | `-n 1 -M 4G` |
-| COUNT | one per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | `runClass`, 1 min/GB | `-n 2 -M 8G` |
-| SEG | one per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-n 2 -M 8G` |
+| COUNT | array task per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | SHORT | `-c 2 --mem=8G` |
+| SEG | array task per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-c 2 --mem=8G` |
 | BEST | control job | `selectBestMatch out`, `outAll/` hard links, prune `out/` | | | |
 | POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M`, 8 GB + 100 MB per best pair (17.2 GB peak at 500 pairs) |
 | DELIVERABLES, STAGING | control job | file checks, `bCheckAll`, `COMPLETED` | | | |
@@ -46,12 +46,41 @@ Job names are `qseqCNA_<STAGE>_<pid>`; every `sacct` query is bounded
 by `SEQCNA_START`. The control job: `cmobic_cpu`, `--qos=priority`,
 3 days, `-c 2 --mem=16G`, log `SLURM.CTRL/<jobid>.out`.
 
+### Job arrays for COUNT and SEG
+
+FIX and POST are submitted one job at a time through `~/bin/bsub`.
+COUNT and SEG were too, until a 25,000-pair run (2026-12-01, 1,000
+tumors x 25 normals) showed that submission, not compute, set the
+pace: COUNT took 3 h 33 min to submit (1.96 jobs/s) and SEG 3 h 28
+min, while the jobs ran 146 s and 51 s on average and the last of each
+ended within 2 minutes of its submission. slurmctld rate-limits each
+user (`SlurmctldParameters rl_enable,rl_bucket_size=30,
+rl_refill_rate=2,rl_refill_period=1`): after a burst of 30 requests, 2
+a second.
+
+`seqSubArray` in `PIPE.sh` now submits them as arrays with
+`/usr/bin/sbatch --array=1-N` (bsub has no array option), at most
+10,000 tasks per array (`MaxArraySize` is 10001), so 25,000 pairs take
+3 sbatch calls. Partition, time and qos are those of the walltime
+class, set as bsub sets them; the resource options are sbatch ones.
+Each line of `SLURM.CTRL/<STAGE>.<n>.tasks` is one task's command;
+`bin/runArrayTask.sh` runs line `$SLURM_ARRAY_TASK_ID` through
+`runStage.sh`. Logs are `<logdir>/%A_%a.out` and `jobs.tsv` has one
+row per task with id `<arrayid>_<task>`, so `failedJobsMessage` and
+`checkRun.sh` match tasks to samples and logs as before.
+
+sacct -X shows tasks that have not started as one row, `ID_[1-500]`.
+`expandArrayRows` in `slurmTools.sh` turns it into one row per task
+for `bCheck` (row count against the number of tasks), `bCheckAll` and
+`checkRun.sh` (which asks sacct for each array id once). `bKill`
+cancels by array id (`squeue %F`).
+
 ## Flag translation
 
 | LSF (v5, `seqCNA.sh` / `PIPE.sh`) | Slurm (through the shim) | Note |
 | --- | --- | --- |
 | FIX `-W 24:00` | `-n 1 -M 4G`, SHORT | LSF `24:00` is 24 hours; to the shim it would be 24 minutes. The job links or reheaders one BAM: seconds |
-| COUNT `-W 24:00 -n 2 -R "rusage[mem=16]"` | `-n 2 -M 8G`, `runClass` | measured: 176 s and 2.0 GB peak RSS for a 9.0 GB exome pair |
+| COUNT `-W 24:00 -n 2 -R "rusage[mem=16]"` | `-n 2 -M 8G`, SHORT | measured: 176 s and 2.0 GB peak RSS for a 9.0 GB exome pair |
 | SEG `-W 24:00 -n 2 -R "rusage[mem=16]" -w "post_done(...)"` | `-n 2 -M 8G`, SHORT | measured: 66 s, 2.7 GB. `-w` removed: Slurm needs numeric ids and an `afterok` on a failed parent pends forever |
 | `convert` in `PIPE.sh` | `magick` in `postProcess.sh` | ImageMagick 7 from `/usersoftware/core001/common/RHEL_8/imagemagick/7.1.2-33` |
 
@@ -62,15 +91,14 @@ per slot and advisory.
 
 As ChIP-seq: SHORT (`-W 1:59:00`, `cmobic_short,cpushort`, no qos) or
 LONG (`-W 12:00:00`, `cmobic_cpu`, qos priority on that one `bsub`
-call). COUNT picks per pair with `runClass MIN_PER_GB TUMOR NORMAL`:
-SHORT if the estimate is at most 60 min (`SEQCNA_SHORT_MAX_MIN`).
+call). Every stage is SHORT; no stage uses LONG.
 
-| Rate | min/GB | Input | Measured |
-| --- | --- | --- | --- |
-| `RATE_COUNT` | 1 | tumor + normal BAM | 0.33 min/GB, 2026-10-20: in the foreground on a login node (176 s, 9.0 GB) and on every Proj_12257 COUNT job (4:39 for 14.3 GB to 9:15 for 28.3 GB); 3x margin |
-
-A 9 to 10 GB exome pair estimates at 9 to 10 min, SHORT. An sWGS pair
-would have to exceed 60 GB before it went LONG.
+COUNT was at first sized per pair (`runClass`, 1 min/GB of tumor +
+normal BAM, LONG above an estimated 60 min). It was removed because
+COUNT is far from the SHORT walltime: 0.33 min/GB, measured 2026-10-20
+in the foreground on a login node (176 s, 9.0 GB) and on every
+Proj_12257 COUNT job (4:39 for 14.3 GB to 9:15 for 28.3 GB). A pair
+would need about 360 GB of input to reach 1:59:00.
 
 ## Run records and checking a run
 
