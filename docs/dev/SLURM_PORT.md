@@ -36,7 +36,7 @@ path left (`attic/seqCNA.sh` is reference only).
 | --- | --- | --- | --- | --- | --- |
 | CHECK | control job | inputs, genome, tumors/normals, project id | | | |
 | FIX | one per BAM | `fixChromosomeNames.sh BAM` | `SLURM.01.FIX` | SHORT | `-n 1 -M 4G` |
-| COUNT | one per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | `runClass`, 1 min/GB | `-n 2 -M 8G` |
+| COUNT | one per tumor x normal | `getPairedCounts GENOME= NORMAL= TUMOR= ODIR= SAMPLEID=` | `SLURM.02.COUNT` | SHORT | `-n 2 -M 8G` |
 | SEG | one per pair | `seqSegment BINSIZE= ODIR= COUNTS=` | `SLURM.03.SEG` | SHORT | `-n 2 -M 8G` |
 | BEST | control job | `selectBestMatch out`, `outAll/` hard links, prune `out/` | | | |
 | POST | one | `postProcess.sh ASSAY PROJNO` (incl. the PDF) | `SLURM.04.POST` | SHORT | `-n 1 -M`, 8 GB + 100 MB per best pair (17.2 GB peak at 500 pairs) |
@@ -51,7 +51,7 @@ by `SEQCNA_START`. The control job: `cmobic_cpu`, `--qos=priority`,
 | LSF (v5, `seqCNA.sh` / `PIPE.sh`) | Slurm (through the shim) | Note |
 | --- | --- | --- |
 | FIX `-W 24:00` | `-n 1 -M 4G`, SHORT | LSF `24:00` is 24 hours; to the shim it would be 24 minutes. The job links or reheaders one BAM: seconds |
-| COUNT `-W 24:00 -n 2 -R "rusage[mem=16]"` | `-n 2 -M 8G`, `runClass` | measured: 176 s and 2.0 GB peak RSS for a 9.0 GB exome pair |
+| COUNT `-W 24:00 -n 2 -R "rusage[mem=16]"` | `-n 2 -M 8G`, SHORT | measured: 176 s and 2.0 GB peak RSS for a 9.0 GB exome pair |
 | SEG `-W 24:00 -n 2 -R "rusage[mem=16]" -w "post_done(...)"` | `-n 2 -M 8G`, SHORT | measured: 66 s, 2.7 GB. `-w` removed: Slurm needs numeric ids and an `afterok` on a failed parent pends forever |
 | `convert` in `PIPE.sh` | `magick` in `postProcess.sh` | ImageMagick 7 from `/usersoftware/core001/common/RHEL_8/imagemagick/7.1.2-33` |
 
@@ -62,15 +62,14 @@ per slot and advisory.
 
 As ChIP-seq: SHORT (`-W 1:59:00`, `cmobic_short,cpushort`, no qos) or
 LONG (`-W 12:00:00`, `cmobic_cpu`, qos priority on that one `bsub`
-call). COUNT picks per pair with `runClass MIN_PER_GB TUMOR NORMAL`:
-SHORT if the estimate is at most 60 min (`SEQCNA_SHORT_MAX_MIN`).
+call). Every stage is SHORT; no stage uses LONG.
 
-| Rate | min/GB | Input | Measured |
-| --- | --- | --- | --- |
-| `RATE_COUNT` | 1 | tumor + normal BAM | 0.33 min/GB, 2026-10-20: in the foreground on a login node (176 s, 9.0 GB) and on every Proj_12257 COUNT job (4:39 for 14.3 GB to 9:15 for 28.3 GB); 3x margin |
-
-A 9 to 10 GB exome pair estimates at 9 to 10 min, SHORT. An sWGS pair
-would have to exceed 60 GB before it went LONG.
+COUNT was at first sized per pair (`runClass`, 1 min/GB of tumor +
+normal BAM, LONG above an estimated 60 min). It was removed because
+COUNT is far from the SHORT walltime: 0.33 min/GB, measured 2026-10-20
+in the foreground on a login node (176 s, 9.0 GB) and on every
+Proj_12257 COUNT job (4:39 for 14.3 GB to 9:15 for 28.3 GB). A pair
+would need about 360 GB of input to reach 1:59:00.
 
 ## Run records and checking a run
 

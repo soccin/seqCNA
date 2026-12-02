@@ -23,6 +23,15 @@ project adheres to
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 
 ### Changed
+- The pair list is built with one `getSampleTag.sh` call per BAM, not
+  one per pair. At 1,000 tumors x 25 normals the per-pair calls took
+  about an hour (25,000 x 0.13 s) before the first COUNT job was
+  submitted; now about two minutes. `pairs.tsv` is unchanged.
+- COUNT jobs are always SHORT. `runClass`, `RATE_COUNT` and
+  `SEQCNA_SHORT_MAX_MIN` are removed. COUNT runs at about 0.33 min/GB
+  of input, so a pair would need about 360 GB to reach the SHORT
+  walltime (1:59:00), and the per-pair `stat` calls added work to
+  every submission.
 - The POST job asks for 8 GB plus 100 MB per best pair, rounded up to
   whole GB, instead of a fixed 8 GB. `getGeneCalls` joins the
   annotation against the segments of all pairs at once; a 500-pair

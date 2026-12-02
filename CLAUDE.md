@@ -155,8 +155,8 @@ be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
    `out/pipeline_info/cmd.sh.log`. A sample in both `tumors` and
    `normals` is allowed; its self-pair is skipped, and every tumor needs
    one normal other than itself.
-4. COUNT, one job per pair: `getPairedCounts`. Class from `runClass`
-   on the BAM sizes. Logs in `SLURM.02.COUNT/`.
+4. COUNT, one job per pair: `getPairedCounts`. Always SHORT
+   (0.33 min/GB). Logs in `SLURM.02.COUNT/`.
 5. SEG, one job per pair: `seqSegment` on the `_Counts.rda`, with
    `TUMORID=<tumor>` so that it also writes the plot titled with the
    tumor ID only (`_seqSeg.redacted.png`). Logs in `SLURM.03.SEG/`.

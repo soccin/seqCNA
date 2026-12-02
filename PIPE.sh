@@ -922,55 +922,15 @@ done
 #   LONG   -W 12:00:00 and qos priority. bsub sends it to cmobic_cpu;
 #          SBATCH_QOS=priority is set on that one bsub call only.
 #
-# SHORT whenever possible: jobs on cmobic_cpu can wait hours to start.
-# COUNT reads two full BAMs and its run time grows with their size; its
-# class is chosen per job by runClass. The other stages are always
-# SHORT. -M is the total memory for the job and a hard cgroup limit.
+# Every stage is SHORT: jobs on cmobic_cpu can wait hours to start.
+# COUNT reads two full BAMs at about 0.33 min/GB (measured 2026-10-20:
+# 4:39 for 14.3 GB to 9:15 for 28.3 GB; docs/dev/SLURM_PORT.md), so a
+# pair would need about 360 GB of input to reach the SHORT walltime.
+# LONG is kept in seqSub but no stage uses it. -M is the total memory
+# for the job and a hard cgroup limit.
 #
 SHORT_W=1:59:00
 LONG_W=12:00:00
-
-#
-# Minutes per GB of input (tumor + normal BAM). Measured 2026-10-20 in
-# the foreground on an IRIS login node: 176 s for 9.0 GB of exome BAMs
-# (0.33 min/GB, peak 2.0 GB RSS); 1 min/GB is a 3x margin. See
-# docs/dev/SLURM_PORT.md.
-#
-RATE_COUNT=1
-
-#
-# A job is SHORT if its estimated run time is at most SHORT_MAX_MIN, half
-# the SHORT walltime, to leave room for slower nodes and a loaded shared
-# filesystem. SEQCNA_SHORT_MAX_MIN overrides it (0 makes every estimated
-# stage LONG).
-#
-SHORT_MAX_MIN=${SEQCNA_SHORT_MAX_MIN:-60}
-
-#
-# runClass MIN_PER_GB FILE [FILE ...]
-#
-# Print SHORT or LONG for a job whose input is FILE..., and log the
-# estimate on stderr.
-#
-runClass() {
-    local rate=$1
-    local bytes=0
-    local f size
-    shift
-
-    for f in "$@"; do
-        size=$(stat -L -c %s "$f") || return 1
-        bytes=$((bytes + size))
-    done
-
-    awk -v b=$bytes -v r=$rate -v m=$SHORT_MAX_MIN 'BEGIN {
-        est = b / 1e9 * r
-        class = (est <= m) ? "SHORT" : "LONG"
-        printf "    runClass %.1f GB x %s min/GB = %.0f min -> %s\n", \
-            b / 1e9, r, est, class >"/dev/stderr"
-        print class
-    }'
-}
 
 #
 # seqSub STAGE SAMPLE LOGDIR CLASS "BSUB_OPTS" CMD [ARG ...]
@@ -1149,14 +1109,23 @@ writeRunStatus
 # LSF version ran it and selectBestMatch dropped it. Every tumor needs at
 # least one normal other than itself.
 #
+# The sample tag of each BAM is read once, into SAMPLE_TAG: reading it
+# per pair took about an hour at 1,000 tumors x 25 normals (0.13 s per
+# samtools view -H).
+#
+declare -A SAMPLE_TAG
+for bam in $(sort -u tumorBams normalBams); do
+    SAMPLE_TAG[$bam]=$($SDIR/getSampleTag.sh $bam)
+done
+
 printf 'PAIR\tTUMOR_BAM\tNORMAL_BAM\tODIR\tTUMOR\tNORMAL\n' >$PAIRS_TSV
 for tumor in $(cat tumorBams); do
-    tumorId=$($SDIR/getSampleTag.sh $tumor)
+    tumorId=${SAMPLE_TAG[$tumor]}
     SAMPLES="$SAMPLES $tumorId"
     scatter=${tumorId:0:2}
     nTumorPairs=0
     for normal in $(cat normalBams); do
-        normalId=$($SDIR/getSampleTag.sh $normal)
+        normalId=${SAMPLE_TAG[$normal]}
         if [ "$tumorId" == "$normalId" ]; then
             echo "    skipping self-pair [$tumorId]: $tumor $normal"
             continue
@@ -1181,8 +1150,7 @@ writeCmdLog
 # Stage 2: COUNT, one job per pair: binned, GC-corrected counts.
 #
 while IFS=$'\t' read -r sID tumor normal oDir _; do
-    CLASS=$(runClass $RATE_COUNT $tumor $normal) || fatal "cannot size [$tumor $normal]"
-    seqSub COUNT $sID SLURM.02.COUNT $CLASS "-n 2 -M 8G" \
+    seqSub COUNT $sID SLURM.02.COUNT SHORT "-n 2 -M 8G" \
         $SDIR/getPairedCounts GENOME=$GENOME NORMAL=$normal TUMOR=$tumor \
             ODIR=$oDir SAMPLEID=$sID
 done < <(awk 'NR > 1' $PAIRS_TSV)
