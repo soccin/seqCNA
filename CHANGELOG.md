@@ -7,24 +7,24 @@ The format is based on
 project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.0.0] - 2026-12-02
 
-### Added
-- `PIPE.sh` takes the BAMs as arguments (`PIPE.sh <ASSAY> *.bam`) or
-  from a file (`PIPE.sh -i|--inputs FILE <ASSAY>`), so
-  `pipeline/<alignments|bam>/` is no longer required; without either
-  it is still used. The file has no header and one BAM per line: path
-  and type (`T`/`TUMOR`, `N`/`NORMAL`, any case), separated by a comma
-  or a tab. `PIPE.sh` writes `tumors` and `normals` from it in CHECK,
-  so there is no `samples` step; it stops if either exists with other
-  content. CHECK rejects paths with whitespace, names not
-  ending in `.bam` and repeated base names. `00.RUNSTATUS.txt` and
-  `cmd.sh.log` record `INPUTS` (pipeline, args, file) and
-  `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
+The baseline, the choice of the normal and the gene-call rules are
+new. They were chosen against the clinical copy number calls of
+MSK-IMPACT targeted panel tumors on a development set of 496 tumors,
+and checked on a validation set of 981 other tumors that was not used
+to choose them. On the validation set the F1 of the AMP and DEL calls
+together (clinical `-1.5` genes left out) rose from 0.601 to 0.681
+(precision 0.655 to 0.799, recall 0.556 to 0.594); on the development
+set from 0.610 to 0.708. Report:
+`docs/eval/2026-12-02_gene_call_evaluation.md`. Breaking: the calls
+differ from 6.x, and a 6.x run must be redone from SEG. Also: BAMs as
+arguments or in a file, COUNT and SEG as Slurm job arrays, and fixes
+for very large runs and for sample IDs with `-`.
 
-### Changed
-- **Calling values change; results differ from earlier runs.** A run
-  must be redone from SEG: `selectBestMatch` and `getGeneCalls` stop on
+### Breaking
+- **Calling values change; results differ from 6.x.** A run must be
+  redone from SEG: `selectBestMatch` and `getGeneCalls` stop on
   `_seqSeg.out` files written by an earlier `seqSegment`.
   - Baseline (`seqSegment`): the zero of the log2 ratios is the median
     of the autosomal bins, not the cluster with the smallest
@@ -57,8 +57,30 @@ project adheres to
     `GeneMatrix.csv` keeps its layout; the value of an AMP is the gene
     mean. For Exome the non-canonical transcripts are dropped before
     calling, so `SegmentMatrix.csv` lists canonical transcripts only.
-  - `postProcess.sh` passes `KEY=VALUE` arguments to `getGeneCalls`
-    (`postProcess.sh Exome Proj_X MINDELBINS=1`).
+
+### Added
+- `PIPE.sh` takes the BAMs as arguments (`PIPE.sh <ASSAY> *.bam`) or
+  from a file (`PIPE.sh -i|--inputs FILE <ASSAY>`), so
+  `pipeline/<alignments|bam>/` is no longer required; without either
+  it is still used. The file has no header and one BAM per line: path
+  and type (`T`/`TUMOR`, `N`/`NORMAL`, any case), separated by a comma
+  or a tab. `PIPE.sh` writes `tumors` and `normals` from it in CHECK,
+  so there is no `samples` step; it stops if either exists with other
+  content. CHECK rejects paths with whitespace, names not
+  ending in `.bam` and repeated base names. `00.RUNSTATUS.txt` and
+  `cmd.sh.log` record `INPUTS` (pipeline, args, file) and
+  `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
+- `postProcess.sh` passes `KEY=VALUE` arguments to `getGeneCalls`
+  (`postProcess.sh Exome Proj_X MINDELBINS=1`). `PIPE.sh` passes none,
+  so a run uses the defaults.
+- `docs/eval/2026-12-02_gene_call_evaluation.md` and its figure: how
+  the baseline, the gene-call rules and the choice of the normal were
+  chosen and measured against the clinical calls (data, scoring,
+  each stage of the work, the final numbers with bootstrap intervals,
+  the remaining errors, the limits). Totals only, no sample, patient
+  or project identifiers. The scoring scripts are not in the repo.
+
+### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
   at most 10,000 tasks per array) instead of one job per pair. At
   25,000 pairs each stage took about 3.5 hours just to submit, because
@@ -86,6 +108,15 @@ project adheres to
   put each paragraph and list item on one line. They were wrapped at
   72 columns, and the line breaks stayed in the text when it was
   pasted into a mail client. The wording is unchanged.
+- `VERSION` in `getPairedCounts.R`, `seqSegment.R` and
+  `getGeneCalls.R`, `Version:` in `DESCRIPTION` and `VERSION.md` are
+  7.0.0.
+- `docs/methods.md`, `docs/output.md`, `docs/usage/getGeneCalls.doc`,
+  `README.md` and the FACETS comparison (`docs/facets/`) describe the
+  new baseline, choice of the normal and gene calls. `docs/methods.md`
+  says that the rules and their bin minima were chosen against
+  clinical calls of targeted panel tumors, and that 7.0.0 calls differ
+  from 6.x calls. The PDF and HTML renders are 7.0.0.
 
 ### Fixed
 - Relabeled BAMs can be reused again. Since the Slurm port,
@@ -120,6 +151,30 @@ project adheres to
   always had the pair ID. Segments and calls are unchanged. Found on
   Proj_19034, the first project whose `SM:` tags were not flattened
   upstream.
+- Every stage wait failed after `~/bin/bSync.sh` was renamed to
+  `~/bin/bSync`: `bin/slurmTools.sh` called a command that no longer
+  existed. `bin/bSync` is now a copy of `~/Code/SLURM/bSync` (commit
+  1d0a706), called by its own path, so a change to the personal copy
+  cannot break a run. Its exit status is ignored: under `set -e` it
+  would end `PIPE.sh` before `bCheck` records the failed jobs.
+  `bCheck` decides, as before.
+- CHECK did not recognize b37 DMP BAMs that carry extra viral contigs:
+  their `@SQ` header md5 (41f6cc5fbccb9081d64751271f4afa10) differs
+  from the `b37_dmp` entry. `GenomeData/getGenomeBuildBAM.sh` now maps
+  it to `b37_dmp`.
+
+### Not tested
+- The 7.0.0 calling code has not run through `PIPE.sh`. The evaluation
+  ran `seqSegment`, `selectBestMatch` and `getGeneCalls` directly on
+  the saved counts of 12,500 and 25,000 pairs. `postProcess.sh` has
+  not been run with `KEY=VALUE` arguments (`00.ISSUES.md` #15).
+- The gene-call bin minima (`MINAMPBINS=12`, `MINDELBINS=20`) were
+  chosen on targeted panel data with 100 bp bins and have not been
+  checked on whole exome, mouse or sWGS data. With the larger bins of
+  sWGS (`BINSIZE=auto`) only long genes can be called AMP and only
+  long deletions DEL (`00.ISSUES.md` #14).
+- The mouse path and sWGS have still not been run on IRIS
+  (`00.ISSUES.md` #2).
 
 ## [6.0.0] - 2026-10-21
 
