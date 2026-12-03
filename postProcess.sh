@@ -1,6 +1,10 @@
 #!/bin/bash
 #
-# postProcess.sh AssayName [ProjectName]
+# postProcess.sh AssayName [ProjectName] [KEY=VALUE ...]
+#
+# Arguments of the form KEY=VALUE are passed to getGeneCalls, for
+# example MINDELBINS=1 to call deletions in short segments (micro
+# deletions) or MINFRACAMP=0.9; see docs/usage/getGeneCalls.doc.
 #
 # Collect the per-pair results under out/ into the project deliverables
 # directory <ProjectName>/: the PNGs, the merged IGV .seg (X chromosome
@@ -25,8 +29,19 @@ export SDIR="$( cd "$( dirname "$0" )" && pwd )"
 
 source $SDIR/bin/loadTools.sh
 
+# Split off the KEY=VALUE arguments for getGeneCalls
+GENECALL_ARGS=()
+POSITIONAL=()
+for arg in "$@"; do
+    case "$arg" in
+        *=*) GENECALL_ARGS+=("$arg") ;;
+        *) POSITIONAL+=("$arg") ;;
+    esac
+done
+set -- ${POSITIONAL[@]+"${POSITIONAL[@]}"}
+
 if [ "$#" -lt "1" ]; then
-    echo "usage: postProcess.sh AssayName [ProjectName]"
+    echo "usage: postProcess.sh AssayName [ProjectName] [KEY=VALUE ...]"
     echo
     echo "Assays"
     ls -1 $SDIR/resources/geneAnnotations | fgrep -v src | awk '{print "   "$1}'
@@ -46,7 +61,7 @@ echo
 
 assay=$1
 if [ ! -e "$SDIR/resources/geneAnnotations/$assay" ]; then
-    echo "usage: postProcess.sh AssayName [ProjectName]"
+    echo "usage: postProcess.sh AssayName [ProjectName] [KEY=VALUE ...]"
     echo ""
     echo "[$assay] is not a valid assay name"
     echo
@@ -79,7 +94,8 @@ echo
 
 find out -type f  | fgrep .seg | perl -pe 's|/[^/]+$|\n|' >lodir
 
-$SDIR/getGeneCalls ASSAY=$assay INPUTS=lodir ODIR=$projectName
+$SDIR/getGeneCalls ASSAY=$assay INPUTS=lodir ODIR=$projectName \
+    ${GENECALL_ARGS[@]+"${GENECALL_ARGS[@]}"}
 
 echo
 echo "redactDeliverables"

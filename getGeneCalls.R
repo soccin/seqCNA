@@ -1,6 +1,25 @@
 #
 # getGeneCalls.R
 #
+# Gene-level AMP and DEL calls from the seqSegment output of each pair
+# (<pair>_seqSeg.seg, .rda and .out). The log2 ratios are relative to
+# the baseline set by seqSegment, the median of the autosomal bins.
+#
+# DEL: one of the segments over the gene's exons is below -LOGR_CUT,
+#      has pValue < PCUT (seqSegment: normal test against the SD of the
+#      bins about their segment level) and at least MINDELBINS bins. A
+#      gene partly in a deletion is a deletion. MINDELBINS=1 also calls
+#      deletions in short segments (micro deletions).
+#
+# AMP: the mean log2 ratio of the bins in the gene span (first to last
+#      exon) is above LOGR_CUT, with at least MINAMPBINS bins in the
+#      span and the same normal test of that mean, and the gene is
+#      amplified as a whole: the share of the bins in the span that are
+#      in segments above LOGR_CUT is at least MINFRACAMP (1: all of
+#      them). A gene partly in a gain is not an amplification.
+#
+# DEL has priority over AMP. No FDR is used.
+#
 
 convertGeneSymbolsMouseToHuman <- function(mgg) {
 
@@ -29,7 +48,10 @@ source(file.path(SDIR,"include/globals.R"))
 args=list(
     ASSAY=NULL,
     INPUTS=NULL,
-    ODIR="."
+    ODIR=".",
+    MINFRACAMP=1,
+    MINAMPBINS=12L,
+    MINDELBINS=20L
     )
 
 cat("###############################################################\n")
@@ -45,8 +67,38 @@ if(is.null(args)) {
 
 }
 
+LOGR_CUT=1
+PCUT=0.01
+
+fatal <- function(...) {
+    cat("\n\n    FATAL ERROR: getGeneCalls: ",...,"\n\n",sep="")
+    quit(status=1)
+}
+
+if(is.na(args$MINFRACAMP) || args$MINFRACAMP<=0 || args$MINFRACAMP>1) {
+    fatal("MINFRACAMP must be above 0 and at most 1")
+}
+if(is.na(args$MINAMPBINS) || args$MINAMPBINS<1) {
+    fatal("MINAMPBINS must be an integer of 1 or more")
+}
+if(is.na(args$MINDELBINS) || args$MINDELBINS<1) {
+    fatal("MINDELBINS must be an integer of 1 or more")
+}
+
+for(key in sort(names(args))) {
+    cat("#",key,"=",args[[key]],"\n")
+}
+cat("# LOGR_CUT =",LOGR_CUT,"\n")
+cat("# PCUT =",PCUT,"\n")
+
 #############################################################################
 library(data.table)
+suppressPackageStartupMessages({
+    require(dplyr)
+    require(tidyr)
+    require(tibble)
+    require(readr)
+})
 
 if(args$ODIR!="." & !dir.exists(args$ODIR)) {
     dir.create(args$ODIR,recursive=T)
@@ -72,10 +124,7 @@ genome=normalizeGenomeTag(out1$genome)
 autosomes=switch(genome,
     b37=as.character(1:22),
     mm10=as.character(1:19),
-    {
-        cat("\n\n    FATAL ERROR: getGeneCalls: unknown genome [",genome,"]\n\n",sep="")
-        quit(status=1)
-    })
+    fatal("unknown genome [",genome,"]"))
 
 geneAnnoteFile=file.path(
     SDIR,
@@ -88,117 +137,194 @@ geneDb=fread(cmd=paste0("zcat ", geneAnnoteFile))
 geneDb$chrom=as.character(geneDb$chrom)
 geneDb=geneDb[chrom %in% autosomes]
 
-setkey(geneDb,chrom,start,stop)
-
-getSegFileFromOutDir <- function(odir) {
-    segFile=dir(odir,pattern="_seqSeg.seg",full.names=T)
-}
-
-segs=rbindlist(lapply(lapply(outDirs,getSegFileFromOutDir),fread))
-segs$chrom=as.character(segs$chrom)
-segs=segs[chrom %in% autosomes]
-setkey(segs,chrom,loc.start,loc.end)
-
-
-ff=foverlaps(geneDb,segs)
-
-# Get rid of overlaps that do not intersect segments
-ff=ff[!is.na(ID)]
-
-
-#
-# DEL priority over DIPLOID over AMP
-# ie partial DEL is called but not partial AMP
-#
-
-ff=ff[order(ff$seg.mean),]
-ff=ff[!duplicated(ff,by=c("ID","gene"))]
-
-suppressPackageStartupMessages({
-    require(dtplyr)
-    require(dplyr)
-    require(tidyr)
-    require(tibble)
-    require(readr)
-})
-
-chromOrder=c(seq(1:99),"X","Y","M","MT")
-
-QCUT=0.05
-LOGR_CUT=1
-
-geneEvents <- as_tibble(ff) %>%
-    filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT) %>%
-    mutate(seg.mean=round(seg.mean,3)) %>%
-    spread(ID,seg.mean,fill=NA) %>%
-    mutate(chrom=factor(chrom,levels=chromOrder)) %>%
-    arrange(chrom,loc.start)
-
-if(nrow(geneEvents)==0) {
-    readmeFile=file.path(args$ODIR,"README.txt")
-    cat("\n    No significant copy number changes\n\n",file=readmeFile)
-    cat("\n    No significant copy number changes\n\n")
-    quit()
-}
-
-
-write_csv(geneEvents,file.path(args$ODIR,paste0("SegmentMatrix.csv")),na="")
-
-robustMin <- function(xx) {
-
-    x1=as.numeric((xx[!is.na(xx) & xx!=""]))
-    ifelse(len(x1)>0,min(x1),0)
-
-}
-
 #
 # Canonical isoforms for Exome: the vcf2maf v1.6.12 override lists,
 # vendored in resources/vcf2maf/v1.6.12/ (they were read from
-# /opt/common on the LSF clusters).
+# /opt/common on the LSF clusters). The other assays list only the
+# transcripts to call.
 #
 if(args$ASSAY %in% c("Exome")) {
     isoDir=file.path(SDIR,"resources/vcf2maf/v1.6.12")
     iso1=read_tsv(file.path(isoDir,"isoform_overrides_uniprot"),show_col_types=FALSE)
     iso2=read_tsv(file.path(isoDir,"isoform_overrides_at_mskcc"),show_col_types=FALSE)
     canonicalIsoforms=union(iso1[[1]],iso2[[1]])
-} else {
-    canonicalIsoforms=sort(unique(geneEvents$transcript))
+    geneDb=geneDb[transcript %in% canonicalIsoforms]
 }
 
-geneCalls <- geneEvents %>%
-    filter(transcript %in% canonicalIsoforms) %>%
-    group_by(gene,transcript) %>%
-    summarize_at(vars(matches("^s_")),robustMin)
+#
+# exons: one row per exon. spans: first to last exon of each gene and
+# transcript.
+#
+
+exons=geneDb[,.(chrom,start,end=stop,gene,transcript)]
+spans=geneDb[,.(start=min(start),end=max(stop)),by=.(chrom,gene,transcript)]
+setkey(spans,chrom,start,end)
+
+#
+# The calls of one pair, one row per called gene and transcript.
+#
+callPair <- function(odir) {
+
+    outFile=dir(odir,pattern="_seqSeg\\.out$",full.names=T)
+    segFile=dir(odir,pattern="_seqSeg\\.seg$",full.names=T)
+    rdaFile=dir(odir,pattern="_seqSeg\\.rda$",full.names=T)
+    if(len(outFile)!=1 || len(segFile)!=1 || len(rdaFile)!=1) {
+        fatal("need one _seqSeg .out, .seg and .rda in [",odir,"]")
+    }
+
+    info=parseSeqCNAOutFile(outFile)
+    if(is.null(info$baseline) || info$baseline!="bin.median.AUTO") {
+        fatal("[",outFile,"] is from a seqSegment without the bin-median ",
+              "baseline: rerun seqSegment (stage SEG) with this version")
+    }
+    sdFlat=as.numeric(info$sd.logr.flat.AUTO)
+
+    segs=fread(segFile)
+    segs[,chrom:=as.character(chrom)]
+
+    env=new.env()
+    load(rdaFile,envir=env)
+    out=env$out
+
+    lr=out$data[[3]]
+    finite=is.finite(lr)
+    if(sum(segs$num.mark)!=sum(finite)) {
+        fatal("bins and segments do not match in [",odir,"]")
+    }
+    bins=data.table(
+        chrom=as.character(as.numeric(out$data$chrom))[finite],
+        start=round(out$data$maploc[finite]*1e6),
+        lr=lr[finite],
+        segLevel=rep(segs$seg.mean,segs$num.mark)
+        )
+    bins[,end:=start]
+    bins=bins[chrom %in% autosomes]
+
+    segs=segs[chrom %in% autosomes]
+    setnames(segs,c("loc.start","loc.end"),c("start","end"))
+    setkey(segs,chrom,start,end)
+
+    #
+    # Segments over the exons of each gene: the lowest of all, and the
+    # lowest of those that qualify as a deletion
+    #
+
+    geneSeg=foverlaps(exons,segs,nomatch=NULL)
+    geneSeg=unique(geneSeg,by=c("gene","transcript","chrom","start","end"))
+    geneSeg[,isDel:=seg.mean < -LOGR_CUT & pValue < PCUT & num.mark >= args$MINDELBINS]
+    setorder(geneSeg,seg.mean)
+
+    segCols=c("gene","transcript","chrom","start","end","num.mark",
+              "cluster","pValue","FDR","seg.mean")
+    lowSeg=unique(geneSeg,by=c("gene","transcript"))[,..segCols]
+    delSeg=unique(geneSeg[isDel==TRUE],by=c("gene","transcript"))[,..segCols]
+
+    #
+    # Bins in the span of each gene
+    #
+
+    binHit=foverlaps(bins,spans,nomatch=NULL)[,
+        .(nBins=.N,
+          gene.mean=mean(lr),
+          fracAmp=mean(segLevel > LOGR_CUT),
+          fracDel=mean(segLevel < -LOGR_CUT)),
+        by=.(gene,transcript)]
+
+    dels=as_tibble(delSeg) |>
+        left_join(as_tibble(binHit),by=c("gene","transcript")) |>
+        mutate(call="DEL",value=seg.mean,pCall=pValue)
+
+    amps=as_tibble(binHit) |>
+        filter(
+            nBins >= args$MINAMPBINS,
+            gene.mean > LOGR_CUT,
+            2*pnorm(-abs(gene.mean)/sdFlat) < PCUT,
+            fracAmp >= args$MINFRACAMP
+        ) |>
+        anti_join(dels,by=c("gene","transcript")) |>
+        inner_join(as_tibble(lowSeg),by=c("gene","transcript")) |>
+        mutate(call="AMP",value=gene.mean,
+               pCall=2*pnorm(-abs(gene.mean)/sdFlat))
+
+    bind_rows(dels,amps) |>
+        mutate(ID=info$sampleId,nBins=coalesce(nBins,0L))
+
+}
+
+calls=lapply(outDirs,callPair) |> bind_rows()
+
+if(nrow(calls)==0) {
+    readmeFile=file.path(args$ODIR,"README.txt")
+    cat("\n    No significant copy number changes\n\n",file=readmeFile)
+    cat("\n    No significant copy number changes\n\n")
+    quit()
+}
+
+calls=calls |>
+    rename(loc.start=start,loc.end=end) |>
+    mutate(
+        seg.mean=round(seg.mean,3),
+        gene.mean=round(gene.mean,3),
+        value=round(value,3),
+        fracAmp=round(fracAmp,3),
+        fracDel=round(fracDel,3)
+    ) |>
+    arrange(ID,as.integer(chrom),loc.start,gene,transcript)
 
 if(args$ASSAY=="M-IMPACT_v2") {
-    mm.genes=convertGeneSymbolsMouseToHuman(geneCalls$gene) %>%
-        tibble %>%
-        distinct(MGI.symbol,.keep_all=T)
+    mm.genes=convertGeneSymbolsMouseToHuman(calls$gene) |>
+        tibble() |>
+        distinct(MGI.symbol,.keep_all=T) |>
+        select(MGI.symbol,HGNC.gene=HGNC.symbol)
+}
 
-    geneCalls=geneCalls %>%
-        left_join(mm.genes,by=c(gene="MGI.symbol")) %>%
-        select(gene,HGNC.gene=HGNC.symbol,everything())
+#
+# SegmentMatrix.csv: the segment of each call, one column per pair
+#
+
+segmentMatrix=calls |>
+    select(chrom,loc.start,loc.end,num.mark,cluster,pValue,FDR,
+           gene,transcript,call,ID,seg.mean) |>
+    pivot_wider(names_from=ID,values_from=seg.mean) |>
+    arrange(as.integer(chrom),loc.start,gene,transcript)
+
+write_csv(segmentMatrix,file.path(args$ODIR,paste0("SegmentMatrix.csv")),na="")
+
+#
+# GeneMatrix.csv: genes by pairs; the log2 ratio of the call (DEL: the
+# deleted segment, AMP: the gene mean), 0 where there is no call
+#
+
+geneCalls=calls |>
+    select(gene,transcript,ID,value) |>
+    pivot_wider(names_from=ID,values_from=value,values_fill=0) |>
+    arrange(gene,transcript)
+
+if(args$ASSAY=="M-IMPACT_v2") {
+    geneCalls=geneCalls |>
+        left_join(mm.genes,by=c(gene="MGI.symbol")) |>
+        select(gene,HGNC.gene,everything())
 }
 
 write_csv(geneCalls,file.path(args$ODIR,paste0("GeneMatrix.csv")))
 
-geneTable <- as_tibble(ff) %>%
-    filter(transcript %in% canonicalIsoforms) %>%
-    filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT) %>%
-    arrange(seg.mean) %>%
-    distinct(ID,gene,transcript,.keep_all=T) %>%
-    select(ID,gene,transcript,chrom,loc.start,loc.end,seg.mean,FDR) %>%
-    mutate(chrom=factor(chrom,levels=chromOrder)) %>%
-    mutate(seg.mean=round(seg.mean,3)) %>%
-    arrange(ID,chrom,loc.start)
+#
+# GeneTable.xlsx: one row per pair and called gene
+#
 
+geneTable=calls |>
+    select(ID,gene,transcript,call,chrom,loc.start,loc.end,seg.mean,
+           gene.mean,pValue=pCall,nBins,fracAmp,fracDel)
 
 if(args$ASSAY=="M-IMPACT_v2") {
-    geneTable=geneTable %>%
-        left_join(mm.genes,by=c(gene="MGI.symbol")) %>%
-        select(ID,gene,HGNC.gene=HGNC.symbol,everything())
+    geneTable=geneTable |>
+        left_join(mm.genes,by=c(gene="MGI.symbol")) |>
+        select(ID,gene,HGNC.gene,everything())
 }
 
 require(openxlsx)
 pID=basename(gsub("/$","",args$ODIR))
 write.xlsx(geneTable,file.path(args$ODIR,paste0(pID,"___","GeneTable.xlsx")))
+
+cat("\ncalls:",sum(calls$call=="AMP"),"AMP,",sum(calls$call=="DEL"),"DEL in",
+    n_distinct(calls$ID),"of",len(outDirs),"samples\n\n")

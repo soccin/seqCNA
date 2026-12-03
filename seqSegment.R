@@ -111,6 +111,26 @@ clusterThreshold=0.04
 out.seqseg=out
 out=clustersegs(out,threshold=clusterThreshold)
 
+#
+# Baseline: the zero is the median of the autosomal bins (see
+# include/clusterSegs.R). X is 23 (human) or 20 (mouse); for any other
+# genome every bin is used.
+#
+
+XChr=NA
+if(cArgs$GENOME %in% c("hg19","b37"))
+    XChr=23
+if(cArgs$GENOME %in% c("mm10"))
+    XChr=20
+
+if(is.na(XChr)) {
+    autoBins=rep(TRUE,nrow(out$data))
+} else {
+    autoBins=as.numeric(out$data$chrom)<XChr
+}
+
+out=centerOnBinMedian(out,autoBins)
+
 out$param=list()
 out$param$binSize=binSize
 out$param$sampleId=sampleId
@@ -120,6 +140,7 @@ out$param$minBinCount=args$MINBINCOUNT
 out$param$undo=list(undo.splits="sdundo",undo.SD=undo.SD)
 out$param$genome=cArgs$GENOME
 out$param$clusterThreshold=clusterThreshold
+out$param$baseline="bin.median.AUTO"
 out$param$seed=seed
 
 #
@@ -142,12 +163,27 @@ rms.logr.flat=sqrt(mean((out$dat[,3]-probe.seg.values)^2))
 frac.logR.ltNeg2=mean(out$dat[,3] < -2)
 
 #
-# mean of diploid cluster and sd for dmp-style significance
+# sd.logr: SD of every bin, X included. selectBestMatch keeps the normal
+# with the lowest value. Unlike rms.logr it does not depend on where the
+# zero is.
+#
+# sd.logr.flat.AUTO: SD of the autosomal bins about their segment level,
+# the noise of the pair. It is the scale of the significance tests here
+# and in getGeneCalls.
 #
 
-cl0.mean <- mean(out$data[probe.cluster.number==out$cluster$diploidClusterNum,3])
-cl0.sd <- sd(out$data[probe.cluster.number==out$cluster$diploidClusterNum,3])
-pVal <- 2*pnorm(abs(out$output$seg.mean-cl0.mean),sd=cl0.sd,lower.tail=F)
+finiteBins=is.finite(out$data[,3])
+sd.logr=sd(out$data[finiteBins,3])
+sd.logr.flat.AUTO=sd((out$data[,3]-probe.seg.values)[finiteBins & autoBins])
+baseline.shift=out$cluster$baselineShift
+
+#
+# Two-sided normal test of each segment level against 0 (the baseline)
+# on the scale of one bin, so the p-value does not depend on the length
+# of the segment. getGeneCalls uses pValue; FDR is not used for calls.
+#
+
+pVal <- 2*pnorm(abs(out$output$seg.mean),sd=sd.logr.flat.AUTO,lower.tail=F)
 FDR <- p.adjust(pVal,"fdr")
 
 numSegments=nrow(out$output)
@@ -193,15 +229,14 @@ writeVariable("sum.logr.sq")
 writeVariable("rms.logr")
 writeVariable("rms.logr.flat")
 writeVariable("frac.logR.ltNeg2")
+baseline="bin.median.AUTO"
+writeVariable("baseline")
+writeVariable("baseline.shift")
+writeVariable("sd.logr")
+writeVariable("sd.logr.flat.AUTO")
 
 numSegments=nrow(output)
 writeVariable("numSegments")
-
-XChr=NA
-if(cArgs$GENOME %in% c("hg19","b37"))
-    XChr=23
-if(cArgs$GENOME %in% c("mm10"))
-    XChr=20
 
 RMSD.seg.mean=sqrt(mean(output$seg.mean^2))
 autoII=output$chrom!=XChr
@@ -252,8 +287,8 @@ plot2Panels <- function(out) {
 
     text(0.5,YLIM+.5-1.4,
         paste(
-            "sum.logr.sq =",
-            formatC(sum.logr.sq,format="f"),
+            "sd.logr =",
+            formatC(sd.logr,format="f"),
             "rms.logr =",
             formatC(rms.logr,format="f"),
             "rms.logr.flat =",
@@ -288,8 +323,8 @@ plot1Panels <- function(out) {
             )
 
     label2=paste(
-            "sum.logr.sq =",
-            formatC(sum.logr.sq,format="f"),
+            "sd.logr =",
+            formatC(sd.logr,format="f"),
             "rms.logr =",
             formatC(rms.logr,format="f"),
             "rms.logr.flat =",

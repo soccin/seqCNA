@@ -23,6 +23,42 @@ project adheres to
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 
 ### Changed
+- **Calling values change; results differ from earlier runs.** A run
+  must be redone from SEG: `selectBestMatch` and `getGeneCalls` stop on
+  `_seqSeg.out` files written by an earlier `seqSegment`.
+  - Baseline (`seqSegment`): the zero of the log2 ratios is the median
+    of the autosomal bins, not the cluster with the smallest
+    `abs(level)/sqrt(bins)`. That cluster was sometimes not the main
+    level of the genome, which shifted every `seg.mean` of the tumor.
+    The `.seg`, `.rda`, plots and `rms.logr` are on the new zero. The
+    `.out` gains `baseline`, `baseline.shift`, `sd.logr` and
+    `sd.logr.flat.AUTO`.
+  - Segment p-value (`seqSegment`): normal test of the segment level
+    against 0 on the scale of `sd.logr.flat.AUTO`, the SD of the
+    autosomal bins about their segment level, in place of the mean and
+    SD of the bins of the baseline cluster. `FDR` is still written but
+    not used for calls.
+  - Choice of the normal (`selectBestMatch`): lowest `sd.logr`, the SD
+    of all bins (X included), in place of `rms.logr`. It does not
+    depend on the baseline. `pairing.tsv` has `sd.logr` in place of
+    `rms.logr`. The plot shows `sd.logr` in place of `sum.logr.sq`.
+  - Gene calls (`getGeneCalls`): DEL when a segment over the gene's
+    exons is below -1 with `pValue < 0.01` and at least `MINDELBINS`
+    bins (default 20; `MINDELBINS=1` calls micro deletions). AMP when
+    the mean of the bins in the gene span is above 1 with p < 0.01,
+    the span has at least `MINAMPBINS` bins (12) and at least
+    `MINFRACAMP` (1) of them are in segments above 1: the whole gene
+    is amplified. DEL has priority. Before: lowest segment over the
+    gene, `FDR < 0.05`, `|seg.mean| > 1` for both. `getGeneCalls` now
+    reads the `.rda` and `.out` of each pair as well as the `.seg`.
+  - Tables: `GeneTable.xlsx` gains `call`, `gene.mean`, `pValue`,
+    `nBins`, `fracAmp`, `fracDel` and loses `FDR`. `SegmentMatrix.csv`
+    gains `call` and loses the exon columns (`start`, `stop`, `exon`).
+    `GeneMatrix.csv` keeps its layout; the value of an AMP is the gene
+    mean. For Exome the non-canonical transcripts are dropped before
+    calling, so `SegmentMatrix.csv` lists canonical transcripts only.
+  - `postProcess.sh` passes `KEY=VALUE` arguments to `getGeneCalls`
+    (`postProcess.sh Exome Proj_X MINDELBINS=1`).
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
   at most 10,000 tasks per array) instead of one job per pair. At
   25,000 pairs each stage took about 3.5 hours just to submit, because

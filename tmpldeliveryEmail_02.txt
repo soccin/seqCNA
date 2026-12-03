@@ -1,7 +1,7 @@
 
 - GeneMatrix.csv, SegmentMatrix.csv, Proj_{PROJNO}___GeneTable.xlsx
-  These files have gene-level and segment-level _significant_ calls, where segments are scored as significant if the FDR < 0.05 and abs(log2R) > 1. Calls are made on the autosomes only. Changes below this threshold are not called; they can be seen in the plots and the IGV file (see output.pdf).
+  These files have the gene-level calls, deletions (DEL) and amplifications (AMP), where a change is called if abs(log2R) > 1 with p < 0.01. A gene partly in a deletion is called DEL; a gene is called AMP only if the whole gene is amplified. Calls are made on the autosomes only. Changes below this threshold are not called; they can be seen in the plots and the IGV file (see output.pdf).
 
-  * Proj_{PROJNO}___GeneTable.xlsx has significant gene calls with the spanning segments along with their FDR value and log2 ratios
+  * Proj_{PROJNO}___GeneTable.xlsx has the gene calls with their segments, log2 ratios, p-values and the fraction of the gene that is deleted or amplified
 
   * SegmentMatrix.csv, GeneMatrix.csv have the gene-level significant calls in matrix form with log2 ratio values. SegmentMatrix.csv includes the data for the spanning segment. GeneMatrix.csv just has the gene info
