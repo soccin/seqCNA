@@ -1,8 +1,8 @@
 # seqCNA vs FACETS: Summary
 
-**seqCNA** computes log2 tumor/normal coverage ratios, segments them with CBS, and reports
-the log2 ratio of each gene in a significant segment. It is simple, robust, and handles
-cases FACETS cannot:
+**seqCNA** computes log2 tumor/normal coverage ratios, segments them with CBS, and calls
+genes amplified (AMP) or deleted (DEL) when their log2 ratio is beyond a fixed cutoff
+with p < 0.01. It is simple, robust, and handles cases FACETS cannot:
 unmatched or pooled normals, mouse genomes, and mixed capture platforms.
 
 **FACETS** jointly models the coverage log-ratio and B-allele frequencies at germline SNPs

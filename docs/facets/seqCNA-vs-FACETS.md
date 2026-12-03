@@ -32,23 +32,29 @@ Source code: https://github.com/soccin/seqCNA
    identifies statistically significant breakpoints where copy number changes.
 
 5. **Clustering and baseline.** Segments at nearly the same level are merged into
-   clusters. The cluster with a level near 0 and many bins is the baseline and is set to
-   0, so positive values are gains and negative values losses relative to the tumor's
-   baseline level. Each segment gets a p-value against the bins of the baseline cluster,
-   following the significance test of the MSK-IMPACT method [Cheng 2015], and an FDR
-   over the segments of the tumor.
+   clusters. The baseline, set to 0, is the median log2 ratio of the autosomal bins, the
+   level of the largest part of the autosomes, so positive values are gains and negative
+   values losses relative to it. Each segment gets a p-value from a normal test of its
+   level against 0, with the noise of the pair (the standard deviation of the bins about
+   their segment level) as the scale, following the significance test of the MSK-IMPACT
+   method [Cheng 2015]. An FDR over the segments of the tumor is also computed but is not
+   used for the calls.
 
-6. **Gene-level calls.** Each gene is given the log2 ratio of one segment: of the
-   segments its exons overlap, the one with the lowest log2 ratio. The gene is called if
-   that segment has FDR < 0.05 and |log2R| > 1, on the autosomes only. A call is a log2
-   ratio; it is not put into a category such as gain, amplification or deletion.
+6. **Gene-level calls.** A gene is called deleted (DEL) if a segment over one of its
+   exons has a log2 ratio below -1, p < 0.01 and at least 20 bins, so a gene partly in a
+   deletion is called. It is called amplified (AMP) if it is not deleted and the whole
+   gene is amplified: the mean log2 ratio of the bins from its first to its last exon is
+   above 1 with p < 0.01, the gene holds at least 12 bins, and all of them are in
+   segments above 1. Calls are made on the autosomes only. The rules and their minimum
+   numbers of bins were chosen by comparison with the clinical copy number calls of
+   MSK-IMPACT targeted panel tumors (100 bp bins).
 
 ### Inputs
 
 - Tumor BAM files: hg19/b37 or mm10 (mouse support via a forked version of `seqDNAcopy`)
 - Normal BAM files: matched, unmatched or pooled. Each tumor is compared with every
   normal, and the normal whose coverage pattern is closest to the tumor's (lowest
-  `rms.logr`) is kept
+  `sd.logr`, the standard deviation of the bin log2 ratios) is kept
 
 ### Outputs
 
@@ -58,7 +64,7 @@ Described in `docs/output.md`, which is delivered with the results.
 |------|-------------|
 | `Proj_<no>___seqSeg.pdf` | Copy number plot of each tumor, one per page |
 | `Proj_<no>___IGV.seg` | Every segment of every tumor, for IGV |
-| `Proj_<no>___GeneTable.xlsx` | Called genes, one row per tumor and gene, with the FDR |
+| `Proj_<no>___GeneTable.xlsx` | Called genes (AMP or DEL), one row per tumor and gene, with log2 ratios and p-values |
 | `GeneMatrix.csv` | Called genes, a matrix of genes by tumors |
 | `SegmentMatrix.csv` | Called genes with their segments, p-values and FDR |
 
@@ -151,13 +157,22 @@ cannot be run.
 
 **Call thresholds are fixed, not data-driven**
 
-Significant gene-level calls are reported when FDR < 0.05 and |log2R| > 1 (i.e., a
-coverage ratio more than twice or less than half that of the tumor's baseline cluster).
-This threshold is hard-coded and not adapted to tumor purity. As purity drops, the log2
-ratio of every change moves toward 0, so real events can fall under the fixed threshold
-and be missed. Conversely, noisy samples
-may generate many false positives near the threshold. There is no purity-corrected
-significance model as there is in FACETS.
+Gene-level calls need |log2R| > 1 (a coverage ratio more than twice or less than half
+that of the baseline) and p < 0.01. This threshold is hard-coded and not adapted to tumor
+purity. As purity drops, the log2 ratio of every change moves toward 0, so real events
+can fall under the fixed threshold and be missed. In noisy samples the significance test
+needs a log2 ratio well beyond 1 (2.576 times the noise of the pair), so real events can
+be missed there too. There is no purity-corrected significance model as there is in
+FACETS.
+
+**Gene-call bin minima were chosen on targeted panel data**
+
+The minimum numbers of bins of the gene calls (12 in the gene for an AMP, 20 in the
+segment of a DEL) were chosen on targeted panel data with 100 bp bins. They are counts of
+bins, not lengths. Shallow WGS bins are much larger (each is sized to hold about 100
+normal fragments), so with the defaults only long genes can be called AMP and only long
+deletions can be called DEL. The minima have not been checked on whole exome, mouse or
+shallow WGS data.
 
 **Cannot distinguish shallow from deep deletion**
 
@@ -172,8 +187,8 @@ signal is extreme, but is a genuine ambiguity for broad, shallow losses.
 
 The pipeline was developed and tuned for shallow WGS and targeted panels (MSK-IMPACT).
 When applied to deep whole-genome sequencing data for the first time, both
-hypersegmentation and a poorly chosen baseline cluster were observed across a subset of
-samples, to the extent that gene-level calls could not be trusted without manual QC and
+hypersegmentation and a poorly chosen baseline (with the baseline rule of the releases
+before 7.0.0) were observed across a subset of samples, to the extent that gene-level calls could not be trusted without manual QC and
 parameter adjustment. The high read depth at deep WGS coverage provides strong
 statistical power to detect very small copy number differences that may reflect technical
 noise or normal copy number variation rather than somatic events, driving oversegmentation.

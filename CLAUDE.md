@@ -18,7 +18,10 @@ read the plots), both delivered with the results as the PDF and HTML
 that `MAKE_DOCS.sh` renders from them (committed next to the `.md`);
 `facets/seqCNA-vs-FACETS*.md` (when to use this instead of FACETS) and
 `usage/<tool>.doc` (the usage text of the wrapped tools). Docs for
-developers go in `docs/dev/`.
+developers go in `docs/dev/`, except the dated evaluation reports in
+`docs/eval/` (`2026-12-02_gene_call_evaluation.md`: how the 7.0.0
+baseline and gene-call rules were chosen against clinical calls). They
+hold totals only; never add sample, patient or project identifiers.
 
 The code is bash and R scripts for the IRIS cluster (RHEL 8, Slurm).
 There is no build step, test suite, or linter. `attic/` holds retired
@@ -114,7 +117,7 @@ Single steps can be run by hand. `getPairedCounts`, `seqSegment` and
 seqCNA/getPairedCounts GENOME=hg19 TUMOR=t.bam NORMAL=n.bam ODIR=out/x SAMPLEID=s_T__s_N
 seqCNA/seqSegment COUNTS=out/x/s_T__s_N_Counts.rda ODIR=out/x BINSIZE=100
 seqCNA/selectBestMatch out
-seqCNA/postProcess.sh <Assay> [Proj_XXXXX]
+seqCNA/postProcess.sh <Assay> [Proj_XXXXX] [KEY=VALUE ...]   # KEY=VALUE to getGeneCalls
 ```
 
 Valid `<Assay>` values are the directory names under
@@ -203,7 +206,7 @@ its queued jobs (EXIT trap; also on SIGTERM, SIGINT, SIGHUP).
 
 The client-facing version is static: the `- **Version:** vX.Y.Z`
 line of `VERSION.md`, changed by hand only when a release is made,
-with a git tag of the same name (`v6.0.0`). Never derive it from git.
+with a git tag of the same name (`v7.0.0`). Never derive it from git.
 `PIPE.sh` reads it with `bin/getRelease.sh`, records it as `RELEASE=`
 in `00.RUNSTATUS.txt` and `cmd.sh.log`, and stops if it is missing;
 `VERSION=` there is `git describe --tags --always --long --dirty`, the
@@ -413,7 +416,11 @@ tree is dirty).
   gain is not an AMP. DEL has priority. This asymmetry is deliberate;
   do not replace it with one symmetric rule. For the Exome assay the
   canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
-  Autosomes only (see chrX above).
+  Autosomes only (see chrX above). The bin minima are counts of bins,
+  chosen on targeted panel data with 100 bp bins
+  (`docs/eval/2026-12-02_gene_call_evaluation.md`); `PIPE.sh` passes
+  no options to `postProcess.sh`, so sWGS runs use them too
+  (`00.ISSUES.md` #14).
 - `docs/methods.md` states these values; update it if they change.
   `docs/output.md` describes every deliverable, its columns, the plot
   and the thresholds; update it if any of them change. After editing

@@ -199,9 +199,17 @@ SEED=(Integer)                Seed for set.seed() before segmentation. DNAcopy c
 ```
 USAGE: getGeneCalls [options] ASSAY=<assayType> INPUTS=FileOfSeqCNAOutputDirs
 
-Compute the gene level calls from a set of seg files. Autosomes only:
-segments and genes on X, Y and other contigs are dropped before
-calling.
+Compute the gene level calls (AMP, DEL) from the seqSegment output of
+each pair: the .seg, .rda and .out files. Autosomes only: segments and
+genes on X, Y and other contigs are dropped before calling. The log2
+ratios are relative to the baseline, the median of the autosomal bins.
+
+DEL: a segment over one of the gene's exons is below -1, has
+     pValue < 0.01 and at least MINDELBINS bins. A gene partly in a
+     deletion is called.
+AMP: the mean log2 ratio of the bins in the gene (first to last exon)
+     is above 1 with p < 0.01, the gene has at least MINAMPBINS bins,
+     and at least MINFRACAMP of those bins are in segments above 1.
 
 Options:
 
@@ -214,4 +222,21 @@ INPUTS=File         File containing the paths to the output directories of
                     seqSegment. Required.
 
 ODIR=Directory      Directory to write output files.  Default: "."
+
+MINDELBINS=Integer  Smallest segment, in bins, that can call a deletion.
+                    The default does not call deletions in short
+                    segments (micro deletions); MINDELBINS=1 calls
+                    them. Default: 20
+
+MINFRACAMP=Number   Share of the bins in the gene that must be in
+                    segments above 1 for an AMP call, above 0 and at
+                    most 1. 1 means the whole gene is amplified.
+                    Default: 1
+
+MINAMPBINS=Integer  Fewest bins in the gene for an AMP call. Default: 12
 ```
+
+`postProcess.sh` passes its `KEY=VALUE` arguments to `getGeneCalls`
+(`postProcess.sh Exome Proj_X MINDELBINS=1`). `PIPE.sh` passes none,
+so a run uses the defaults. They were chosen on targeted panel data
+with 100 bp bins (`00.ISSUES.md` #14).

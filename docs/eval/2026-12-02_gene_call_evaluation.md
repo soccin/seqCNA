@@ -4,7 +4,8 @@
 - **Analysis period:** 2026-11-30 to 2026-12-02
 - **Code before:** seqCNA v6.0.0 line (`devs`, up to `0ed41ae`)
 - **Code after:** branch `feat/center-genecalls`, commits `e77f27d`
-  (baseline, choice of the normal) and `2c2f1ab` (gene calls)
+  (baseline, choice of the normal) and `2c2f1ab` (gene calls),
+  released in v7.0.0
 - **Scope:** targeted panel data only (see section 8)
 
 This report contains totals only. It has no sample, patient or
