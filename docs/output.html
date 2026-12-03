@@ -439,8 +439,11 @@ gene holds no bin</td>
 </table>
 <p><code>fracDel</code> shows how much of the gene a deletion covers: 1
 for the whole gene, less for a partial deletion. It counts every segment
-below -1, whatever its size or p-value. An AMP call has
-<code>fracAmp</code> 1.</p>
+below -1, whatever its size or p-value. With the default rule an AMP
+call has <code>fracAmp</code> 1. A DEL call can have <code>nBins</code>
+0: the gene lies in a deleted segment but holds no bin of its own. Then
+<code>gene.mean</code>, <code>fracAmp</code> and <code>fracDel</code>
+are empty.</p>
 <h2 data-number="4.2" id="genematrix.csv"><span
 class="header-section-number">4.2</span>
 <code>GeneMatrix.csv</code></h2>

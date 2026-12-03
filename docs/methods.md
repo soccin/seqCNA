@@ -134,8 +134,13 @@ whole gene is amplified. The gene is taken from its first to its last
 exon. The mean log2 ratio of the bins in that span must be above 1
 with p < 0.01 in the same normal test, the span must hold at least 12
 bins, and every bin in the span must be in a segment above 1. A gene
-partly in a gain is not called. The share of the bins that must be in
-segments above 1 is an option (`MINFRACAMP`, default 1).
+partly in a gain is not called. The minimum number of bins
+(`MINAMPBINS`, default 12) and the share of the bins that must be in
+segments above 1 (`MINFRACAMP`, default 1) are options.
+
+The gene-call rules and their minimum numbers of bins were chosen by
+comparison with the clinical copy number calls of MSK-IMPACT targeted
+panel tumors (100 bp bins).
 
 Calls are made on the autosomes only. A call on chromosome X would
 need a sex-matched normal and the known sex of the sample, which are
@@ -144,9 +149,11 @@ plotted.
 
 ### Software
 
-seqCNA 6.0.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
-pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. DNAcopy
-1.75.5 fixed the weights used in weighted segmentation (earlier
+seqCNA 7.0.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
+pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. seqCNA
+7.0.0 changed the baseline, the choice of the normal and the gene-call
+rules, so its calls differ from those of seqCNA 6.x. DNAcopy 1.75.5
+fixed the weights used in weighted segmentation (earlier
 releases segmented every chromosome after the first with the weights
 of the first chromosome), so the results differ from those of seqCNA
 5.x, which ran with an earlier DNAcopy.

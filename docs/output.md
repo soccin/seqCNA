@@ -131,7 +131,10 @@ position.
 
 `fracDel` shows how much of the gene a deletion covers: 1 for the
 whole gene, less for a partial deletion. It counts every segment below
--1, whatever its size or p-value. An AMP call has `fracAmp` 1.
+-1, whatever its size or p-value. With the default rule an AMP call
+has `fracAmp` 1. A DEL call can have `nBins` 0: the gene lies in a
+deleted segment but holds no bin of its own. Then `gene.mean`,
+`fracAmp` and `fracDel` are empty.
 
 ### `GeneMatrix.csv`
 
