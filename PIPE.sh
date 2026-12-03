@@ -148,7 +148,8 @@ function usage {
 	       sbatch seqCNA/PIPE.sh -i|--inputs FILE <sWGS|TARGETTED>
 	version=$SCRIPT_VERSION
 
-	    sWGS        Shallow Whole Genome Seq (BINSIZE=auto)
+	    sWGS        Shallow Whole Genome Seq (BINSIZE=auto); the gene
+	                calls use bin minima chosen on panels (README.md)
 	    TARGETTED   Targeted assays, IMPACT/EXOME/... (BINSIZE=100)
 
 	    BAM ...     the BAMs, given on the command line
@@ -257,6 +258,31 @@ case $ASSAY_TYPE in
         usage
         ;;
 esac
+
+#
+# sWGS warning. The gene-call minima of getGeneCalls (MINAMPBINS,
+# MINDELBINS) are numbers of bins, chosen on targeted panel data with
+# 100 bp bins (00.ISSUES.md #14). BINSIZE=auto sizes each bin to hold
+# about 100 normal fragments, so sWGS bins are far larger, and POST runs
+# postProcess.sh with the default minima. The warning is printed here,
+# again at the end of the run, and is the MESSAGE of a COMPLETED run in
+# the status file, which checkRun.sh shows. One line, no newline: it
+# goes into the KEY=VALUE status file.
+#
+RUN_WARNING=""
+if [ "$ASSAY_TYPE" == "SWGS" ]; then
+    RUN_WARNING="WARNING sWGS run: the gene-call minima MINAMPBINS and MINDELBINS are numbers of bins, chosen on targeted panel data with 100 bp bins. BINSIZE=auto makes sWGS bins far larger, so an AMP call needs a gene that spans many bins and a DEL call a long deleted segment: expect few gene calls. The segments are not affected. To call genes with other minima, rerun postProcess.sh with MINAMPBINS= and MINDELBINS= (README.md)."
+fi
+
+printWarning() {
+    if [ -n "$RUN_WARNING" ]; then
+        echo
+        echo "$RUN_WARNING" | fold -s -w 68 | sed 's/ *$//; s/^/    /'
+        echo
+    fi
+}
+
+printWarning
 
 #
 # trim STRING
@@ -1039,10 +1065,21 @@ seqSubArray() {
             echo "$out"
             fatal "sbatch failed for stage $stage array $chunk of $nchunks"
         fi
-        jobid=${out%%;*}
-        if ! [[ $jobid =~ ^[0-9]+$ ]]; then
+
+        #
+        # --parsable prints <jobid> or <jobid>;<cluster>. stderr is
+        # captured with it, so take the last line of that form: a warning
+        # from an sbatch that still submitted must not stop the run with
+        # the array queued but not in $JOBS. Any other output goes to the
+        # log.
+        #
+        jobid=$(echo "$out" | sed -n 's/^\([0-9][0-9]*\)\(;.*\)\{0,1\}$/\1/p' | tail -1)
+        if [ -z "$jobid" ]; then
             echo "$out"
             fatal "no job id in sbatch output for stage $stage array $chunk of $nchunks"
+        fi
+        if [ "$(echo "$out" | wc -l)" -gt 1 ]; then
+            echo "$out"
         fi
         echo "$stage array $chunk of $nchunks: job $jobid, $n tasks ($taskfile)"
 
@@ -1298,11 +1335,14 @@ fi
 # Stage 5: POST, one job: deliverables directory $PROJNO/ with the IGV
 # seg, gene calls and the PDF of the plots.
 #
-# Memory grows with the number of best pairs: getGeneCalls joins every
-# annotation row against the segments of all pairs at once. Measured
-# 2026-12-01: 500 Exome pairs peaked at 17.2 GB (job 16024058; the fixed
-# 8G of job 15879564 was OOM-killed), about 34 MB per pair. 8 GB plus
-# 100 MB per pair, rounded up to whole GB, is a 3x margin.
+# Memory grows with the number of best pairs. Measured 2026-12-01, when
+# getGeneCalls still joined every annotation row against the segments
+# of all pairs at once: 500 Exome pairs peaked at 17.2 GB (job 16024058;
+# the fixed 8G of job 15879564 was OOM-killed), about 34 MB per pair.
+# 8 GB plus 100 MB per pair, rounded up to whole GB, is a 3x margin.
+# 7.0.0 calls one pair at a time: getGeneCalls alone on 500 Exome pairs
+# peaked at 0.7 GB (job 16607877, 2026-12-03). The request is kept until
+# a whole 7.0.0 POST job, with the PDF of the plots, has been measured.
 #
 POST_MEM_GB=$(( 8 + (nBest * 100 + 999) / 1000 ))
 seqSub POST all SLURM.04.POST SHORT "-n 1 -M ${POST_MEM_GB}G" \
@@ -1335,7 +1375,7 @@ checkFile $INFODIR/cmd.sh.log
 
 failIfMissing
 
-finishRun ""
+finishRun "$RUN_WARNING"
 
 cat <<EOS
 
@@ -1347,3 +1387,5 @@ PIPE.sh done
       $SDIR/bin/checkRun.sh
 
 EOS
+
+printWarning
