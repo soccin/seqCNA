@@ -510,7 +510,8 @@ RUNRE="^${TAG}_.*_$$\$"
 #                        file stays at RUNNING and checkRun.sh finds the
 #                        control job dead in sacct.
 #
-#   SLURM.CTRL/jobs.tsv  one line per stage job: job id, stage, sample
+#   SLURM.CTRL/jobs.tsv  one line per stage job or array task: job id
+#                        (<arrayid>_<task> for a task), stage, sample
 #                        and log path, written at submission.
 #
 #   out/pipeline_info/   pairs.tsv (PAIR, TUMOR_BAM, NORMAL_BAM, ODIR,
@@ -520,7 +521,7 @@ RUNRE="^${TAG}_.*_$$\$"
 #                        BAMs, one path per line.
 #
 #   pairing.tsv          the best normal of each tumor (TUMOR, NORMAL,
-#                        PAIR, rms.logr), written by selectBestMatch. It
+#                        PAIR, sd.logr), written by selectBestMatch. It
 #                        names the normals, so it stays out of $PROJNO/.
 #
 RUNSTATUS=00.RUNSTATUS.txt
@@ -612,9 +613,12 @@ fatal() {
 #
 # One run per project directory; PIPE.sh is not built to be rerun. A
 # second run would overwrite the first run's status file and job
-# manifest, and the stages write into out/, outAll/ and bamRelabel/, so
-# the earlier run's output would be mixed into this one. Stop before
-# anything is written if the directory holds any of these. LSF and
+# manifest, and the stages write into out/ and outAll/, so the earlier
+# run's output would be mixed into this one. Stop before anything is
+# written if the directory holds any of these. bamRelabel/ is not a
+# sign: to rerun, remove everything else and keep it. FIX reuses each
+# relabeled BAM that passes the checks in fixChromosomeNames.sh, and
+# only this run's BAMs are selected from it. LSF and
 # LSF.FIX are the log directories of LSF-era runs. SLURM.CTRL itself is
 # not a sign: Slurm creates it for this job's log. A control job that
 # Slurm requeues after a node failure also stops here, on the records of
@@ -629,7 +633,7 @@ fatal() {
 failedInCheck() {
     local f
 
-    for f in out outAll bamRelabel LSF LSF.FIX; do
+    for f in out outAll LSF LSF.FIX; do
         if [ -e "$f" ]; then
             return 1
         fi
@@ -650,7 +654,7 @@ checkPreviousRun() {
     local found=""
     local f
 
-    for f in $RUNSTATUS $JOBS out outAll bamRelabel LSF LSF.FIX; do
+    for f in $RUNSTATUS $JOBS out outAll LSF LSF.FIX; do
         if [ -e "$f" ]; then
             found="$found $f"
         fi
@@ -919,55 +923,15 @@ done
 #   LONG   -W 12:00:00 and qos priority. bsub sends it to cmobic_cpu;
 #          SBATCH_QOS=priority is set on that one bsub call only.
 #
-# SHORT whenever possible: jobs on cmobic_cpu can wait hours to start.
-# COUNT reads two full BAMs and its run time grows with their size; its
-# class is chosen per job by runClass. The other stages are always
-# SHORT. -M is the total memory for the job and a hard cgroup limit.
+# Every stage is SHORT: jobs on cmobic_cpu can wait hours to start.
+# COUNT reads two full BAMs at about 0.33 min/GB (measured 2026-10-20:
+# 4:39 for 14.3 GB to 9:15 for 28.3 GB; docs/dev/SLURM_PORT.md), so a
+# pair would need about 360 GB of input to reach the SHORT walltime.
+# LONG is kept in seqSub but no stage uses it. -M is the total memory
+# for the job and a hard cgroup limit.
 #
 SHORT_W=1:59:00
 LONG_W=12:00:00
-
-#
-# Minutes per GB of input (tumor + normal BAM). Measured 2026-10-20 in
-# the foreground on an IRIS login node: 176 s for 9.0 GB of exome BAMs
-# (0.33 min/GB, peak 2.0 GB RSS); 1 min/GB is a 3x margin. See
-# docs/dev/SLURM_PORT.md.
-#
-RATE_COUNT=1
-
-#
-# A job is SHORT if its estimated run time is at most SHORT_MAX_MIN, half
-# the SHORT walltime, to leave room for slower nodes and a loaded shared
-# filesystem. SEQCNA_SHORT_MAX_MIN overrides it (0 makes every estimated
-# stage LONG).
-#
-SHORT_MAX_MIN=${SEQCNA_SHORT_MAX_MIN:-60}
-
-#
-# runClass MIN_PER_GB FILE [FILE ...]
-#
-# Print SHORT or LONG for a job whose input is FILE..., and log the
-# estimate on stderr.
-#
-runClass() {
-    local rate=$1
-    local bytes=0
-    local f size
-    shift
-
-    for f in "$@"; do
-        size=$(stat -L -c %s "$f") || return 1
-        bytes=$((bytes + size))
-    done
-
-    awk -v b=$bytes -v r=$rate -v m=$SHORT_MAX_MIN 'BEGIN {
-        est = b / 1e9 * r
-        class = (est <= m) ? "SHORT" : "LONG"
-        printf "    runClass %.1f GB x %s min/GB = %.0f min -> %s\n", \
-            b / 1e9, r, est, class >"/dev/stderr"
-        print class
-    }'
-}
 
 #
 # seqSub STAGE SAMPLE LOGDIR CLASS "BSUB_OPTS" CMD [ARG ...]
@@ -1013,6 +977,79 @@ seqSub() {
     fi
 
     printf '%s\t%s\t%s\t%s\n' "$jobid" "$stage" "$sample" "$logdir/$jobid.out" >>$JOBS
+}
+
+#
+# seqSubArray STAGE LOGDIR CLASS "SBATCH_OPTS" TASKS
+#
+# Submit one job array task per line of TASKS (SAMPLE<TAB>CMD ARG ...),
+# all named ${TAG}_STAGE_$$, and record each task in $JOBS as
+# <arrayid>_<task> with its log LOGDIR/<arrayid>_<task>.out.
+#
+# Used for the per-pair stages. One sbatch call per pair took 3.5 hours
+# for 25,000 pairs: slurmctld limits each user to 2 requests a second
+# after a burst of 30 (SlurmctldParameters rl_*), and the jobs ran as
+# fast as they were submitted. One call per array takes seconds. An
+# array holds at most MaxArraySize - 1 = 10,000 tasks (numbered from 1),
+# so TASKS is split into chunks of ARRAY_MAX lines, each with its task
+# file SLURM.CTRL/STAGE.<chunk>.tasks (the commands only), read by
+# bin/runArrayTask.sh.
+#
+# /usr/bin/sbatch is called directly, as bsub calls it (not the
+# ~/bin/sbatch wrapper): ~/bin/bsub has no --array. The partition,
+# time and qos follow the walltime classes above, as bsub sets them.
+# SBATCH_OPTS are sbatch options (-c, --mem), not bsub ones.
+#
+ARRAY_MAX=10000
+
+seqSubArray() {
+    local stage=$1
+    local logdir=$2
+    local class=$3
+    local opts=$4
+    local tasks=$5
+    local ntasks nchunks chunk first taskfile n out jobid
+    local sched=()
+
+    case $class in
+        SHORT)
+            sched=(-t $SHORT_W -p cmobic_short,cpushort)
+            ;;
+        LONG)
+            sched=(-t $LONG_W -p cmobic_cpu --qos=priority)
+            ;;
+        *)
+            fatal "bad class [$class] for stage $stage"
+            ;;
+    esac
+
+    mkdir -p $logdir
+    ntasks=$(wc -l <$tasks)
+    nchunks=$(( (ntasks + ARRAY_MAX - 1) / ARRAY_MAX ))
+
+    for (( chunk = 1; chunk <= nchunks; chunk++ )); do
+        first=$(( (chunk - 1) * ARRAY_MAX + 1 ))
+        taskfile=SLURM.CTRL/$stage.$chunk.tasks
+        tail -n +$first $tasks | head -n $ARRAY_MAX | cut -f2- >$taskfile
+        n=$(wc -l <$taskfile)
+
+        if ! out=$(/usr/bin/sbatch --parsable --array=1-$n -J ${TAG}_${stage}_$$ \
+                       -o $logdir/%A_%a.out "${sched[@]}" $opts \
+                       --wrap="$SDIR/bin/runArrayTask.sh $(realpath $taskfile)" 2>&1); then
+            echo "$out"
+            fatal "sbatch failed for stage $stage array $chunk of $nchunks"
+        fi
+        jobid=${out%%;*}
+        if ! [[ $jobid =~ ^[0-9]+$ ]]; then
+            echo "$out"
+            fatal "no job id in sbatch output for stage $stage array $chunk of $nchunks"
+        fi
+        echo "$stage array $chunk of $nchunks: job $jobid, $n tasks ($taskfile)"
+
+        tail -n +$first $tasks | head -n $ARRAY_MAX \
+            | awk -F'\t' -v OFS='\t' -v id=$jobid -v s=$stage -v d=$logdir \
+                '{print id "_" NR, s, $1, d "/" id "_" NR ".out"}' >>$JOBS
+    done
 }
 
 #
@@ -1103,8 +1140,14 @@ waitStage FIX
 # the case table of the retired seqCNA.sh; keep it consistent with
 # GenomeData/getGenomeBuildBAM.sh and the ASSAY choice above.
 #
-ls bamRelabel/*/*.bam | fgrep -f tumors >tumorBams
-ls bamRelabel/*/*.bam | fgrep -f normals >normalBams
+# Only this run's BAMs: bamRelabel/ can hold relabeled BAMs from an
+# earlier run that are not inputs of this one.
+#
+for BAM in $BAMS; do
+    relabeledBam $BAM
+done >$INFODIR/relabeledBams.txt
+fgrep -f tumors $INFODIR/relabeledBams.txt >tumorBams || true
+fgrep -f normals $INFODIR/relabeledBams.txt >normalBams || true
 
 nTumBams=$(wc -l <tumorBams)
 nNormBams=$(wc -l <normalBams)
@@ -1140,14 +1183,23 @@ writeRunStatus
 # LSF version ran it and selectBestMatch dropped it. Every tumor needs at
 # least one normal other than itself.
 #
+# The sample tag of each BAM is read once, into SAMPLE_TAG: reading it
+# per pair took about an hour at 1,000 tumors x 25 normals (0.13 s per
+# samtools view -H).
+#
+declare -A SAMPLE_TAG
+for bam in $(sort -u tumorBams normalBams); do
+    SAMPLE_TAG[$bam]=$($SDIR/getSampleTag.sh $bam)
+done
+
 printf 'PAIR\tTUMOR_BAM\tNORMAL_BAM\tODIR\tTUMOR\tNORMAL\n' >$PAIRS_TSV
 for tumor in $(cat tumorBams); do
-    tumorId=$($SDIR/getSampleTag.sh $tumor)
+    tumorId=${SAMPLE_TAG[$tumor]}
     SAMPLES="$SAMPLES $tumorId"
     scatter=${tumorId:0:2}
     nTumorPairs=0
     for normal in $(cat normalBams); do
-        normalId=$($SDIR/getSampleTag.sh $normal)
+        normalId=${SAMPLE_TAG[$normal]}
         if [ "$tumorId" == "$normalId" ]; then
             echo "    skipping self-pair [$tumorId]: $tumor $normal"
             continue
@@ -1169,42 +1221,49 @@ writeRunStatus
 writeCmdLog
 
 #
-# Stage 2: COUNT, one job per pair: binned, GC-corrected counts.
+# Stage 2: COUNT, one array task per pair: binned, GC-corrected counts.
 #
 while IFS=$'\t' read -r sID tumor normal oDir _; do
-    CLASS=$(runClass $RATE_COUNT $tumor $normal) || fatal "cannot size [$tumor $normal]"
-    seqSub COUNT $sID SLURM.02.COUNT $CLASS "-n 2 -M 8G" \
-        $SDIR/getPairedCounts GENOME=$GENOME NORMAL=$normal TUMOR=$tumor \
-            ODIR=$oDir SAMPLEID=$sID
-done < <(awk 'NR > 1' $PAIRS_TSV)
+    printf '%s\t%s\n' $sID "$SDIR/getPairedCounts GENOME=$GENOME NORMAL=$normal TUMOR=$tumor ODIR=$oDir SAMPLEID=$sID"
+done < <(awk 'NR > 1' $PAIRS_TSV) >SLURM.CTRL/COUNT.tasks.tsv
+
+seqSubArray COUNT SLURM.02.COUNT SHORT "-c 2 --mem=8G" SLURM.CTRL/COUNT.tasks.tsv
 
 waitStage COUNT
 
 #
-# Stage 3: SEG, one job per pair: segmentation, clustering, plot. With
-# TUMORID, seqSegment also writes the plot titled with the tumor id only
-# (<pair>_seqSeg.redacted.png), from which POST builds the PDF.
+# Stage 3: SEG, one array task per pair: segmentation, clustering, plot.
+# With TUMORID, seqSegment also writes the plot titled with the tumor id
+# only (<pair>_seqSeg.redacted.png), from which POST builds the PDF.
 #
+: >SLURM.CTRL/SEG.tasks.tsv
 while IFS=$'\t' read -r sID tumor normal oDir tumorId _; do
     COUNTS=$oDir/${sID}_Counts.rda
     if [ ! -s "$COUNTS" ]; then
         fatal "no COUNT output [$COUNTS]"
     fi
-    seqSub SEG $sID SLURM.03.SEG SHORT "-n 2 -M 8G" \
-        $SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS \
-            TUMORID=$tumorId
+    printf '%s\t%s\n' $sID "$SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS TUMORID=$tumorId" \
+        >>SLURM.CTRL/SEG.tasks.tsv
 done < <(awk 'NR > 1' $PAIRS_TSV)
+
+seqSubArray SEG SLURM.03.SEG SHORT "-c 2 --mem=8G" SLURM.CTRL/SEG.tasks.tsv
 
 waitStage SEG
 
 #
 # Stage 4: BEST, in the control job. For each tumor keep the normal with
-# the lowest rms.logr: selectBestMatch writes bestMatches____out and
+# the lowest sd.logr: selectBestMatch writes bestMatches____out and
 # pairing.tsv, one best pair per tumor, with the tumor and normal ids
 # from pairs.tsv. POST uses pairing.tsv to replace the pair ids in the
 # deliverables by tumor ids. The full set of pairs is hard-linked into
-# outAll/, then the non-best pair directories are removed from out/. The match is on whole lines: as a
-# substring match, the best pair ..._s_N1 would also keep ..._s_N10.
+# outAll/, then the non-best pair directories are removed from out/. The
+# match is on whole lines: as a substring match, the best pair ..._s_N1
+# would also keep ..._s_N10.
+#
+# The pair directories are listed with find, not a glob given to ls: at
+# 25,000 pairs the glob is longer than ARG_MAX, ls fails, and nothing is
+# pruned. POST reads every pair directory in out/, so the count is
+# checked after the prune.
 #
 setStage BEST
 
@@ -1223,9 +1282,16 @@ fi
 mkdir outAll
 rsync -a --link-dest=../out out/ outAll
 
-PRUNE=$(ls -d out/*/*/* | grep -vxFf bestMatches____out || true)
+PAIRDIRS=$(find out -mindepth 3 -maxdepth 3 -type d) \
+    || fatal "cannot list the pair directories in out/"
+PRUNE=$(echo "$PAIRDIRS" | grep -vxFf bestMatches____out || true)
 if [ -n "$PRUNE" ]; then
-    echo "$PRUNE" | xargs -t rm -rf
+    echo "$PRUNE" | xargs rm -rf
+    echo "pruned $(echo "$PRUNE" | wc -l) non-best pair directories from out/"
+fi
+nLeft=$(find out -mindepth 3 -maxdepth 3 -type d | wc -l)
+if [ "$nLeft" != "$nBest" ]; then
+    fatal "out/ holds $nLeft pair directories after the prune, expected $nBest"
 fi
 
 #

@@ -23,6 +23,61 @@ project adheres to
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 
 ### Changed
+- **Calling values change; results differ from earlier runs.** A run
+  must be redone from SEG: `selectBestMatch` and `getGeneCalls` stop on
+  `_seqSeg.out` files written by an earlier `seqSegment`.
+  - Baseline (`seqSegment`): the zero of the log2 ratios is the median
+    of the autosomal bins, not the cluster with the smallest
+    `abs(level)/sqrt(bins)`. That cluster was sometimes not the main
+    level of the genome, which shifted every `seg.mean` of the tumor.
+    The `.seg`, `.rda`, plots and `rms.logr` are on the new zero. The
+    `.out` gains `baseline`, `baseline.shift`, `sd.logr` and
+    `sd.logr.flat.AUTO`.
+  - Segment p-value (`seqSegment`): normal test of the segment level
+    against 0 on the scale of `sd.logr.flat.AUTO`, the SD of the
+    autosomal bins about their segment level, in place of the mean and
+    SD of the bins of the baseline cluster. `FDR` is still written but
+    not used for calls.
+  - Choice of the normal (`selectBestMatch`): lowest `sd.logr`, the SD
+    of all bins (X included), in place of `rms.logr`. It does not
+    depend on the baseline. `pairing.tsv` has `sd.logr` in place of
+    `rms.logr`. The plot shows `sd.logr` in place of `sum.logr.sq`.
+  - Gene calls (`getGeneCalls`): DEL when a segment over the gene's
+    exons is below -1 with `pValue < 0.01` and at least `MINDELBINS`
+    bins (default 20; `MINDELBINS=1` calls micro deletions). AMP when
+    the mean of the bins in the gene span is above 1 with p < 0.01,
+    the span has at least `MINAMPBINS` bins (12) and at least
+    `MINFRACAMP` (1) of them are in segments above 1: the whole gene
+    is amplified. DEL has priority. Before: lowest segment over the
+    gene, `FDR < 0.05`, `|seg.mean| > 1` for both. `getGeneCalls` now
+    reads the `.rda` and `.out` of each pair as well as the `.seg`.
+  - Tables: `GeneTable.xlsx` gains `call`, `gene.mean`, `pValue`,
+    `nBins`, `fracAmp`, `fracDel` and loses `FDR`. `SegmentMatrix.csv`
+    gains `call` and loses the exon columns (`start`, `stop`, `exon`).
+    `GeneMatrix.csv` keeps its layout; the value of an AMP is the gene
+    mean. For Exome the non-canonical transcripts are dropped before
+    calling, so `SegmentMatrix.csv` lists canonical transcripts only.
+  - `postProcess.sh` passes `KEY=VALUE` arguments to `getGeneCalls`
+    (`postProcess.sh Exome Proj_X MINDELBINS=1`).
+- COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
+  at most 10,000 tasks per array) instead of one job per pair. At
+  25,000 pairs each stage took about 3.5 hours just to submit, because
+  slurmctld allows each user 2 requests a second; the jobs themselves
+  ran 1 to 3 minutes. New `bin/runArrayTask.sh` runs one task's line
+  of `SLURM.CTRL/<STAGE>.<n>.tasks`. `jobs.tsv` has one row per task
+  (`<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`).
+  `slurmTools.sh` gains `expandArrayRows` for sacct rows of tasks that
+  have not started; `bKill` cancels by array id; `checkRun.sh` queries
+  sacct by array id. FIX and POST are unchanged.
+- The pair list is built with one `getSampleTag.sh` call per BAM, not
+  one per pair. At 1,000 tumors x 25 normals the per-pair calls took
+  about an hour (25,000 x 0.13 s) before the first COUNT job was
+  submitted; now about two minutes. `pairs.tsv` is unchanged.
+- COUNT jobs are always SHORT. `runClass`, `RATE_COUNT` and
+  `SEQCNA_SHORT_MAX_MIN` are removed. COUNT runs at about 0.33 min/GB
+  of input, so a pair would need about 360 GB to reach the SHORT
+  walltime (1:59:00), and the per-pair `stat` calls added work to
+  every submission.
 - The POST job asks for 8 GB plus 100 MB per best pair, rounded up to
   whole GB, instead of a fixed 8 GB. `getGeneCalls` joins the
   annotation against the segments of all pairs at once; a 500-pair
@@ -33,6 +88,27 @@ project adheres to
   pasted into a mail client. The wording is unchanged.
 
 ### Fixed
+- Relabeled BAMs can be reused again. Since the Slurm port,
+  `PIPE.sh` refused a directory holding `bamRelabel/`, so a rerun
+  rebuilt every relabeled BAM. Now only the run records, `out/` and
+  `outAll/` stop a rerun. `fixChromosomeNames.sh` reuses an existing
+  output only if it is complete: a symlink must point at the source
+  BAM; a copy must be newer than the source, indexed, and pass
+  `samtools quickcheck`. Anything else is removed and rebuilt. New
+  copies are written under a `.partial` name and moved into place,
+  so a killed FIX job no longer leaves a truncated BAM that looks
+  finished. `tumorBams` and `normalBams` come from this run's input
+  BAMs (`out/pipeline_info/relabeledBams.txt`), not from every BAM
+  in `bamRelabel/`.
+- Very large runs failed in POST. BEST listed the pair directories
+  with `ls -d out/*/*/*`; past `ARG_MAX` (2,097,152 bytes) `ls` fails,
+  `|| true` hid it, and no pair directory was removed from `out/`. POST then ran on every pair and `getGeneCalls`
+  crashed in `foverlaps` (more than 2^31 rows). `PIPE.sh` now lists
+  them with `find`, stops if the listing fails, and stops if `out/`
+  does not hold one pair directory per tumor after the prune. Found on
+  a 1,000 tumor x 25 normal run (25,000 pairs); a 12,500-pair run was
+  under the limit. The prune no longer prints every removed path, only
+  the count.
 - Sample IDs with `-` (or any other character `make.names` changes)
   failed in POST: `redactDeliverables.R` stopped with "not in
   pairing.tsv". `DNAcopy::CNA` builds a data frame with

@@ -9,7 +9,8 @@ seqCNA calls copy number changes from sequencing data (shallow WGS or
 targeted/exome) by comparing tumor BAMs to normal BAMs. It uses
 `seqDNAcopy`, a fork of V. Seshan's package with mouse support added.
 Steps: binned read counts, GC correction, CBS segmentation, segment
-clustering, FDR-based significance, gene-level calls.
+clustering, bin-median baseline, segment significance, gene-level
+calls.
 
 `docs/` holds the user-facing docs only: `methods.md` (the method text
 used in reports) and `output.md` (each deliverable, its columns, how to
@@ -51,7 +52,9 @@ The pipeline runs from a project directory with this repo checked out
 (or linked) as `seqCNA/` inside it. All outputs go to the current
 directory. One run per project directory, except that a run that
 failed in CHECK (nothing submitted) can be fixed and submitted again
-there.
+there. To rerun, remove everything from the earlier run except
+`bamRelabel/`: FIX reuses each relabeled BAM that is complete and
+newer than its source (`reusable()` in `fixChromosomeNames.sh`).
 
 Required inputs in the project directory:
 - the BAMs, each with a `.bai`, from one of (`INPUTS=` in
@@ -124,9 +127,16 @@ running postProcess.sh directly.
 
 PIPE.sh is the Slurm control job (`#SBATCH` header: `cmobic_cpu`,
 `--qos=priority`, 3 days, log `SLURM.CTRL/<jobid>.out`). Each stage is
-fanned out with `seqSub` (`bin/slurmTools.sh`) through `bin/runStage.sh`
-and waited on with `waitStage` = `bSync` + `bCheck` (sacct State must
-be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
+fanned out through `bin/runStage.sh` and waited on with `waitStage` =
+`bSync` + `bCheck` (sacct State must be `COMPLETED`). Job names are
+`qseqCNA_<STAGE>_<pid>`. FIX and POST are one job each per item
+(`seqSub`, through `~/bin/bsub`). COUNT and SEG are Slurm job arrays
+(`seqSubArray`, `/usr/bin/sbatch --array`): one sbatch call per
+10,000 pairs instead of one per pair, because slurmctld limits each
+user to 2 requests a second (25,000 single submissions took 3.5
+hours). Each line of `SLURM.CTRL/<STAGE>.<n>.tasks` is one task's
+command, run by `bin/runArrayTask.sh`; `jobs.tsv` has one row per
+task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
 
 0. First step, before any run record: write `samples` if absent; stop
    with exit 0 if `tumors` or `normals` is missing or empty.
@@ -139,27 +149,35 @@ be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
 2. FIX, one job per BAM: `fixChromosomeNames.sh` writes
    `bamRelabel/<base>/<base>__relabel.bam` with `chr` stripped from
    contig names. b37 BAMs are symlinked with their index instead. Logs
-   in `SLURM.01.FIX/`.
-3. After FIX: `tumorBams`, `normalBams` from the relabeled BAMs; the
+   in `SLURM.01.FIX/`. An existing output is reused if it passes
+   `reusable()`: a symlink must point at the source BAM; a copy must
+   be newer than the source, indexed, and pass `samtools quickcheck`.
+   Otherwise it is removed and rebuilt. A new copy is written under a
+   `.partial` name and moved into place when complete.
+3. After FIX: `tumorBams`, `normalBams` from the relabeled paths of
+   this run's input BAMs (`out/pipeline_info/relabeledBams.txt`), not
+   from everything in `bamRelabel/`; the
    `GENOME=` argument from the relabeled tumor's tag; the pair list
    `out/pipeline_info/pairs.tsv` (PAIR, TUMOR_BAM, NORMAL_BAM, ODIR,
    TUMOR, NORMAL) for every tumor x normal;
    `out/pipeline_info/cmd.sh.log`. A sample in both `tumors` and
    `normals` is allowed; its self-pair is skipped, and every tumor needs
    one normal other than itself.
-4. COUNT, one job per pair: `getPairedCounts`. Class from `runClass`
-   on the BAM sizes. Logs in `SLURM.02.COUNT/`.
-5. SEG, one job per pair: `seqSegment` on the `_Counts.rda`, with
+4. COUNT, one array task per pair: `getPairedCounts`. Always SHORT
+   (0.33 min/GB). Logs in `SLURM.02.COUNT/`.
+5. SEG, one array task per pair: `seqSegment` on the `_Counts.rda`, with
    `TUMORID=<tumor>` so that it also writes the plot titled with the
    tumor ID only (`_seqSeg.redacted.png`). Logs in `SLURM.03.SEG/`.
 6. BEST (control job): `selectBestMatch out` keeps, for each tumor in
-   `pairs.tsv`, the normal with the lowest `rms.logr` (one per tumor; a
+   `pairs.tsv`, the normal with the lowest `sd.logr` (one per tumor; a
    tie goes to the first pair ID) and writes `bestMatches____out` and
-   `pairing.tsv` (TUMOR, NORMAL, PAIR, rms.logr). `pairing.tsv` names
+   `pairing.tsv` (TUMOR, NORMAL, PAIR, sd.logr). `pairing.tsv` names
    the normals: it stays in the run directory and is not delivered.
    `out/` is hard-linked to `outAll/`, then the non-best pair
    directories are deleted from `out/` (whole-line match against
-   `bestMatches____out`).
+   `bestMatches____out`). The pair directories are listed with `find`,
+   never a glob passed to `ls` (25,000 pairs exceed `ARG_MAX`); the
+   run stops unless `out/` then holds one pair directory per tumor.
 7. POST, one job: `postProcess.sh <Assay> <ProjNo>` copies the PNGs
    (pair IDs, for checking; not delivered) to `<ProjNo>/`, concatenates
    the `.seg` files into `<ProjNo>___IGV.seg` (in `find` order, not
@@ -256,9 +274,15 @@ directory) and `SNAME` (invoked name) and runs
   `~/bin`, so a change there cannot break a run.
 - `slurmTools.sh`: `bSync`, `bCheck`, `bCheckAll`, `bKill`,
   `failedJobsMessage`. ChIP-seq's file with `CHIP_` -> `SEQCNA_`; keep
-  them in step.
-- `runStage.sh`: per-job `TMPDIR`, exit trailer. `checkRun.sh`: verdict
-  from the status file, sacct and the trailers.
+  them in step, except for the array support seqCNA added:
+  `expandArrayRows` (sacct shows array tasks that have not started as
+  one row, `ID_[1-500]`; it prints one row per task), used by
+  `sacctByName`, `bCheckAll` and `checkRun.sh`; `bKill` cancels by
+  array id (`squeue %F`).
+- `runStage.sh`: per-job `TMPDIR`, exit trailer. `runArrayTask.sh`:
+  runs line `$SLURM_ARRAY_TASK_ID` of a task file through
+  `runStage.sh`. `checkRun.sh`: verdict from the status file, sacct
+  and the trailers.
 
 ### Argument parsing
 
@@ -325,7 +349,7 @@ normal and the known sex of the sample, which we almost never have.
 mm10), by number, in both the segments and the annotation, so the
 rule does not depend on how an annotation names X (Exome `X`,
 IMPACT410/505 `23`). X is still counted and segmented: it is in
-`rms.logr` (which favors a sex-matched normal in `selectBestMatch`),
+`sd.logr` (which favors a sex-matched normal in `selectBestMatch`),
 the `X.seg.mean.*` QC values, the IGV `.seg` (renamed to X by
 `fixXChrom.R`) and the plots. Do not add X to the gene calls.
 
@@ -360,7 +384,9 @@ are still matched by pattern in `getGeneCalls.R` and
 before writing `.seg`. The `.out` file is `key = value` QC metrics.
 `parseSeqCNAOutFile()` in `include/tools.R` reads it and treats a file
 without `X.seg.mean.avg` as incomplete. selectBestMatch uses it to rank
-normals; getGeneCalls uses it to get the genome. Outputs record
+normals (`sd.logr`); getGeneCalls uses it to get the genome, to check
+the baseline (`baseline = bin.median.AUTO`) and for the noise
+(`sd.logr.flat.AUTO`). Outputs record
 `VERSION` and the repo's `git describe` (suffix `-UNCOMMITED` if the
 tree is dirty).
 
@@ -372,10 +398,21 @@ tree is dirty).
   `set.seed()` before `seqsegment()`, because DNAcopy's p-values are
   by permutation; unseeded, a rerun on the same counts can move
   breakpoints and change gene calls. The seed is in the `.out` file.
-- getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
-  When a gene overlaps several segments, the lowest `seg.mean` is used,
-  so deletions take priority over amplifications. For the Exome assay
-  the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
+- seqSegment.R: the baseline (zero) is the median of the autosomal bins
+  (`centerOnBinMedian` in `include/clusterSegs.R`), applied after
+  clustering. Segment `pValue`: normal test against 0 on the scale of
+  `sd.logr.flat.AUTO` (SD of the autosomal bins about their segment
+  level). `FDR` is written but not used for calls.
+- selectBestMatch.R: lowest `sd.logr` (SD of all bins, X included).
+- getGeneCalls.R: cutoff `|log2| > 1`, `p < 0.01`, no FDR. DEL: any
+  segment over the gene's exons below -1 with `pValue < 0.01` and at
+  least `MINDELBINS` bins (20; 1 calls micro deletions), so a partial
+  deletion is a DEL. AMP: mean of the bins in the gene span above 1
+  with p < 0.01, at least `MINAMPBINS` bins (12), and `fracAmp >=
+  MINFRACAMP` (1: the whole gene is in segments above 1), so a partial
+  gain is not an AMP. DEL has priority. This asymmetry is deliberate;
+  do not replace it with one symmetric rule. For the Exome assay the
+  canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
   Autosomes only (see chrX above).
 - `docs/methods.md` states these values; update it if they change.
   `docs/output.md` describes every deliverable, its columns, the plot
