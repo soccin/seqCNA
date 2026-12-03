@@ -2,7 +2,7 @@
 # getPairedCounts.R
 #
 
-VERSION="6.0.0"
+VERSION="7.0.0"
 
 SNAME=Sys.getenv("SNAME")
 SDIR=Sys.getenv("SDIR")
