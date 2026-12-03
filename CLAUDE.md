@@ -22,6 +22,8 @@ developers go in `docs/dev/`, except the dated evaluation reports in
 `docs/eval/` (`2026-12-02_gene_call_evaluation.md`: how the 7.0.0
 baseline and gene-call rules were chosen against clinical calls). They
 hold totals only; never add sample, patient or project identifiers.
+The scripts of that evaluation are in `test/gene_call_eval/` (a record,
+not a test suite; no data, and no paths to clinical data or ID keys).
 
 The code is bash and R scripts for the IRIS cluster (RHEL 8, Slurm).
 There is no build step, test suite, or linter. `attic/` holds retired
@@ -56,8 +58,9 @@ The pipeline runs from a project directory with this repo checked out
 directory. One run per project directory, except that a run that
 failed in CHECK (nothing submitted) can be fixed and submitted again
 there. To rerun, remove everything from the earlier run except
-`bamRelabel/`: FIX reuses each relabeled BAM that is complete and
-newer than its source (`reusable()` in `fixChromosomeNames.sh`).
+`bamRelabel/`: FIX reuses each relabeled BAM that is complete, newer
+than its source and made from that source (`reusable()` in
+`fixChromosomeNames.sh`).
 
 Required inputs in the project directory:
 - the BAMs, each with a `.bai`, from one of (`INPUTS=` in
@@ -154,8 +157,10 @@ task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
    contig names. b37 BAMs are symlinked with their index instead. Logs
    in `SLURM.01.FIX/`. An existing output is reused if it passes
    `reusable()`: a symlink must point at the source BAM; a copy must
-   be newer than the source, indexed, and pass `samtools quickcheck`.
-   Otherwise it is removed and rebuilt. A new copy is written under a
+   be newer than the source, match `<base>__relabel.bam.source`
+   (realpath, size and mtime of the source when the copy was made),
+   be indexed, and pass `samtools quickcheck`. Otherwise it is removed
+   and rebuilt. A new copy is written under a
    `.partial` name and moved into place when complete.
 3. After FIX: `tumorBams`, `normalBams` from the relabeled paths of
    this run's input BAMs (`out/pipeline_info/relabeledBams.txt`), not
@@ -420,7 +425,12 @@ tree is dirty).
   chosen on targeted panel data with 100 bp bins
   (`docs/eval/2026-12-02_gene_call_evaluation.md`); `PIPE.sh` passes
   no options to `postProcess.sh`, so sWGS runs use them too
-  (`00.ISSUES.md` #14).
+  (`00.ISSUES.md` #14). `PIPE.sh sWGS` prints a warning about this
+  (`RUN_WARNING`) at the start and end of the run and writes it as the
+  `MESSAGE` of the completed run. `getGeneCalls` stops on an unknown
+  `KEY=`. Reported segment: DEL, the lowest qualifying segment over
+  the exons; AMP, the lowest segment above 1 over the exons, else over
+  the span.
 - `docs/methods.md` states these values; update it if they change.
   `docs/output.md` describes every deliverable, its columns, the plot
   and the thresholds; update it if any of them change. After editing

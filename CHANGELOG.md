@@ -50,7 +50,13 @@ for very large runs and for sample IDs with `-`.
     `MINFRACAMP` (1) of them are in segments above 1: the whole gene
     is amplified. DEL has priority. Before: lowest segment over the
     gene, `FDR < 0.05`, `|seg.mean| > 1` for both. `getGeneCalls` now
-    reads the `.rda` and `.out` of each pair as well as the `.seg`.
+    reads the `.rda` and `.out` of each pair as well as the `.seg`, and
+    stops if a bin of the `.rda` does not lie in its segment of the
+    `.seg`. The segment reported with a DEL is the lowest qualifying
+    segment over the exons; with an AMP, the lowest segment above 1
+    over the exons, else over the gene span (so an AMP is never lost
+    for want of a segment, and with `MINFRACAMP` below 1 the reported
+    segment is still a gain).
   - Tables: `GeneTable.xlsx` gains `call`, `gene.mean`, `pValue`,
     `nBins`, `fracAmp`, `fracDel` and loses `FDR`. `SegmentMatrix.csv`
     gains `call` and loses the exon columns (`start`, `stop`, `exon`).
@@ -72,13 +78,20 @@ for very large runs and for sample IDs with `-`.
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
 - `postProcess.sh` passes `KEY=VALUE` arguments to `getGeneCalls`
   (`postProcess.sh Exome Proj_X MINDELBINS=1`). `PIPE.sh` passes none,
-  so a run uses the defaults.
+  so a run uses the defaults. `getGeneCalls` stops on an option it does
+  not know, so a misspelled one (`MINDELBIN=1`) is not ignored.
+- `PIPE.sh sWGS` warns that the gene-call bin minima were chosen on
+  targeted panel data with 100 bp bins and that an sWGS run will make
+  few gene calls (`00.ISSUES.md` #14). The warning is printed at the
+  start and end of the control log and is the `MESSAGE` of the
+  completed run in `00.RUNSTATUS.txt`, which `checkRun.sh` shows.
 - `docs/eval/2026-12-02_gene_call_evaluation.md` and its figure: how
   the baseline, the gene-call rules and the choice of the normal were
   chosen and measured against the clinical calls (data, scoring,
   each stage of the work, the final numbers with bootstrap intervals,
   the remaining errors, the limits). Totals only, no sample, patient
-  or project identifiers. The scoring scripts are not in the repo.
+  or project identifiers. The scoring scripts are in
+  `test/gene_call_eval/`, without data.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
@@ -89,8 +102,11 @@ for very large runs and for sample IDs with `-`.
   of `SLURM.CTRL/<STAGE>.<n>.tasks`. `jobs.tsv` has one row per task
   (`<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`).
   `slurmTools.sh` gains `expandArrayRows` for sacct rows of tasks that
-  have not started; `bKill` cancels by array id; `checkRun.sh` queries
-  sacct by array id. FIX and POST are unchanged.
+  have not started (ranges with a step, `1-9:2`, included); `bKill`
+  cancels by array id; `checkRun.sh` queries sacct by array id. The
+  array job id is the last line of the `sbatch --parsable` output, so
+  a warning from an `sbatch` that still submitted does not stop the
+  run. FIX and POST are unchanged.
 - The pair list is built with one `getSampleTag.sh` call per BAM, not
   one per pair. At 1,000 tumors x 25 normals the per-pair calls took
   about an hour (25,000 x 0.13 s) before the first COUNT job was
@@ -101,9 +117,12 @@ for very large runs and for sample IDs with `-`.
   walltime (1:59:00), and the per-pair `stat` calls added work to
   every submission.
 - The POST job asks for 8 GB plus 100 MB per best pair, rounded up to
-  whole GB, instead of a fixed 8 GB. `getGeneCalls` joins the
+  whole GB, instead of a fixed 8 GB. `getGeneCalls` then joined the
   annotation against the segments of all pairs at once; a 500-pair
   Exome run was OOM-killed at 8G and peaked at 17.2 GB when rerun.
+  7.0.0 calls one pair at a time (`getGeneCalls` alone peaked at 0.7
+  GB on 500 pairs); the request is kept until a whole POST job has
+  been measured.
 - The delivery email (`tmpldeliveryEmail_*.txt`) and `DELIVERY_ZIP.md`
   put each paragraph and list item on one line. They were wrapped at
   72 columns, and the line breaks stayed in the text when it was
@@ -124,8 +143,12 @@ for very large runs and for sample IDs with `-`.
   rebuilt every relabeled BAM. Now only the run records, `out/` and
   `outAll/` stop a rerun. `fixChromosomeNames.sh` reuses an existing
   output only if it is complete: a symlink must point at the source
-  BAM; a copy must be newer than the source, indexed, and pass
-  `samtools quickcheck`. Anything else is removed and rebuilt. New
+  BAM; a copy must be newer than the source, made from it
+  (`<base>__relabel.bam.source` holds the realpath, size and mtime of
+  the source), indexed, and pass `samtools quickcheck`. Anything else
+  is removed and rebuilt, so a different BAM with the same base name
+  is relabeled again; copies made before 7.0.0 have no `.source` and
+  are made again once. New
   copies are written under a `.partial` name and moved into place,
   so a killed FIX job no longer leaves a truncated BAM that looks
   finished. `tumorBams` and `normalBams` come from this run's input
@@ -164,15 +187,16 @@ for very large runs and for sample IDs with `-`.
   it to `b37_dmp`.
 
 ### Not tested
-- The 7.0.0 calling code has not run through `PIPE.sh`. The evaluation
-  ran `seqSegment`, `selectBestMatch` and `getGeneCalls` directly on
-  the saved counts of 12,500 and 25,000 pairs. `postProcess.sh` has
-  not been run with `KEY=VALUE` arguments (`00.ISSUES.md` #15).
+- `postProcess.sh` has not been run with `KEY=VALUE` arguments;
+  `getGeneCalls` has, directly. The 7.0.0 calling code has run
+  through `PIPE.sh` on 1,000 tumors with the defaults (`00.ISSUES.md`
+  #15, closed).
 - The gene-call bin minima (`MINAMPBINS=12`, `MINDELBINS=20`) were
   chosen on targeted panel data with 100 bp bins and have not been
   checked on whole exome, mouse or sWGS data. With the larger bins of
   sWGS (`BINSIZE=auto`) only long genes can be called AMP and only
-  long deletions DEL (`00.ISSUES.md` #14).
+  long deletions DEL. `PIPE.sh sWGS` warns about this; no minima for
+  sWGS have been chosen (`00.ISSUES.md` #14).
 - The mouse path and sWGS have still not been run on IRIS
   (`00.ISSUES.md` #2).
 

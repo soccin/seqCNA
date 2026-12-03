@@ -237,6 +237,12 @@ MINAMPBINS=Integer  Fewest bins in the gene for an AMP call. Default: 12
 ```
 
 `postProcess.sh` passes its `KEY=VALUE` arguments to `getGeneCalls`
-(`postProcess.sh Exome Proj_X MINDELBINS=1`). `PIPE.sh` passes none,
-so a run uses the defaults. They were chosen on targeted panel data
-with 100 bp bins (`00.ISSUES.md` #14).
+(`postProcess.sh Exome Proj_X MINDELBINS=1`), which stops on an option
+it does not know. `PIPE.sh` passes none, so a run uses the defaults.
+They were chosen on targeted panel data with 100 bp bins (`00.ISSUES.md`
+#14). An sWGS run (`BINSIZE=auto`, far larger bins) prints a warning
+at its start and end, and `checkRun.sh` shows it as the message of the
+completed run: expect few gene calls. To call genes with other minima,
+move `Proj_<no>/` aside and rerun `postProcess.sh` in the run
+directory with `MINAMPBINS=` and `MINDELBINS=`. No values have been
+tested on sWGS data.
