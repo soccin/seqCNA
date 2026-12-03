@@ -20,21 +20,23 @@ and is not named in the files.
 
 Every copy number value in the files is a log2 ratio of tumor to normal
 coverage, after GC correction and scaling for the number of reads,
-shifted so that one level of the tumor, the baseline, is 0
-(Methods, "Segment clustering and the baseline"). A positive value
-is a gain relative to the baseline, a negative value a loss.
+shifted so that the baseline, the median of the bins on the autosomes,
+is 0 (Methods, "Segment clustering and the baseline"). A positive
+value is a gain relative to the baseline, a negative value a loss.
 
 seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
 converted to numbers of copies, and the baseline is not known to be
 two copies.
 
-A gene is called when its segment has FDR < 0.05 and an absolute log2
-ratio greater than 1, that is a coverage ratio more than twice or less
-than half that of the baseline (Methods, "Gene-level calls"). The
-bound is strict: a segment at exactly 1 or -1 is not called. The
-threshold is on the log2 ratio only. Smaller changes are not called,
-even with FDR < 0.05; they can be seen in the plots and the IGV file.
+A gene is called deleted (DEL) or amplified (AMP) when its log2 ratio
+is below -1 or above 1, that is a coverage ratio less than half or
+more than twice that of the baseline, with p < 0.01 (Methods,
+"Gene-level calls"). The bound is strict: a value at exactly 1 or -1
+is not called. Smaller changes are not called, whatever their
+p-value; they can be seen in the plots and the IGV file. A gene partly
+in a deletion is called DEL. A gene is called AMP only if the whole
+gene is amplified.
 
 ## `Proj_<no>___seqSeg.pdf`
 
@@ -63,8 +65,8 @@ pair:
 | `MAD` | Median absolute deviation (R `mad`, scaled to estimate a standard deviation) of the bin log2 ratios from their segment level: the noise in the data |
 | `nSegs` | Number of segments, chromosome X included |
 | `RMSD.Segs.noX` | Root mean square of the segment levels, chromosome X excluded; each segment counts once, whatever its length |
-| `sum.logr.sq` | Sum of the squared bin log2 ratios |
-| `rms.logr` | Root mean square of the bin log2 ratios. The normal with the lowest value is the one chosen |
+| `sd.logr` | Standard deviation of the bin log2 ratios, chromosome X included. The normal with the lowest value is the one chosen |
+| `rms.logr` | Root mean square of the bin log2 ratios about the baseline |
 | `rms.logr.flat` | Root mean square of the bin log2 ratios around their segment level, another measure of the noise |
 
 Chromosome X is plotted but never called. If the tumor and the normal
@@ -88,20 +90,23 @@ a loss.
 | `seg.mean` | Log2 ratio of the segment (the level of its cluster) |
 
 The p-value and FDR of each segment are not in this file; for the
-segments with a called gene they are in `SegmentMatrix.csv` and the
-gene table.
+segments with a called gene they are in `SegmentMatrix.csv`.
 
 ## Gene call tables
 
 The three tables list the genes called in at least one tumor
-(Methods, "Gene-level calls"), on the autosomes only. In each
-tumor, a gene is given one segment: of the segments that its exons
-overlap, the one with the lowest log2 ratio, significant or not. The
-gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1. So a gene partly in a deletion is called as a
-deletion, and a gene partly in a gain is not called if the rest of it
-is in a segment with a lower log2 ratio. If no gene is called in any
-tumor, the tables are not written.
+(Methods, "Gene-level calls"), on the autosomes only. If no gene is
+called in any tumor, the tables are not written.
+
+- DEL: one of the segments that the gene's exons overlap has a log2
+  ratio below -1 with p < 0.01 and at least 20 bins. A gene partly in
+  a deletion is called. Deletions seen only in a segment of fewer than
+  20 bins (micro deletions) are not called unless the run was made
+  with that option.
+- AMP: the gene is not called DEL, the mean log2 ratio of the bins in
+  the gene (from its first to its last exon) is above 1 with p < 0.01,
+  the gene holds at least 12 bins, and every one of those bins is in a
+  segment above 1. A gene partly in a gain is not called.
 
 Genes are named by their gene symbol and the Ensembl ID of the
 canonical transcript used.
@@ -115,32 +120,40 @@ position.
 |---|---|
 | `ID` | Tumor ID |
 | `gene`, `transcript` | Gene symbol and Ensembl transcript |
-| `chrom`, `loc.start`, `loc.end` | The segment, as in the IGV file |
-| `seg.mean` | Log2 ratio of the segment, to 3 decimals |
-| `FDR` | FDR of the segment |
+| `call` | `DEL` or `AMP` |
+| `chrom`, `loc.start`, `loc.end` | The segment of the call, as in the IGV file. DEL: the lowest segment that calls the deletion. AMP: the lowest segment over the gene's exons |
+| `seg.mean` | Log2 ratio of that segment, to 3 decimals |
+| `gene.mean` | Mean log2 ratio of the bins in the gene, to 3 decimals; empty if the gene holds no bin |
+| `pValue` | p-value of the call. DEL: of the segment. AMP: of the gene mean |
+| `nBins` | Number of bins in the gene, from its first to its last exon |
+| `fracAmp` | Share of those bins that are in segments above 1 |
+| `fracDel` | Share of those bins that are in segments below -1 |
+
+`fracDel` shows how much of the gene a deletion covers: 1 for the
+whole gene, less for a partial deletion. It counts every segment below
+-1, whatever its size or p-value. An AMP call has `fracAmp` 1.
 
 ### `GeneMatrix.csv`
 
 One row per called gene. The columns are `gene`, `transcript`, then
 one column per tumor with at least one call. A value is the log2 ratio
-of the call, or 0 if the gene is not called in that tumor. A 0 means
-"not called", not a log2 ratio of 0: the gene can still be in a
-segment with a log2 ratio away from 0 that does not pass the
-threshold. Tumors without any call
-have no column.
+of the call (DEL: `seg.mean` of the gene table; AMP: `gene.mean`), or
+0 if the gene is not called in that tumor. A 0 means "not called", not
+a log2 ratio of 0: the gene can still have a log2 ratio away from 0
+that does not pass the rules. Tumors without any call have no column.
 
 ### `SegmentMatrix.csv`
 
 The same calls with their segments, one row per called gene and
 segment, sorted by position. A row is the call of one tumor (or of
 several tumors with the same segment); its column holds the log2
-ratio, and the columns of the other tumors are empty.
+ratio of the segment, and the columns of the other tumors are empty.
 
 | Column | Meaning |
 |--------|------------|
-| `chrom`, `loc.start`, `loc.end`, `num.mark` | The segment, as in the IGV file |
+| `chrom`, `loc.start`, `loc.end`, `num.mark` | The segment of the call (see the gene table), as in the IGV file |
 | `cluster` | Number of the segment's cluster within the tumor; for checking only |
-| `pValue`, `FDR` | p-value and FDR of the segment |
-| `start`, `stop`, `exon` | An exon of the gene that overlaps the segment |
+| `pValue`, `FDR` | p-value and FDR of the segment; the FDR is not used for the calls |
 | `gene`, `transcript` | Gene symbol and Ensembl transcript |
+| `call` | `DEL` or `AMP` |
 | one column per tumor | Log2 ratio of the segment, in the rows of that tumor's calls |

@@ -9,7 +9,8 @@ seqCNA calls copy number changes from sequencing data (shallow WGS or
 targeted/exome) by comparing tumor BAMs to normal BAMs. It uses
 `seqDNAcopy`, a fork of V. Seshan's package with mouse support added.
 Steps: binned read counts, GC correction, CBS segmentation, segment
-clustering, FDR-based significance, gene-level calls.
+clustering, bin-median baseline, segment significance, gene-level
+calls.
 
 `docs/` holds the user-facing docs only: `methods.md` (the method text
 used in reports) and `output.md` (each deliverable, its columns, how to
@@ -168,9 +169,9 @@ task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
    `TUMORID=<tumor>` so that it also writes the plot titled with the
    tumor ID only (`_seqSeg.redacted.png`). Logs in `SLURM.03.SEG/`.
 6. BEST (control job): `selectBestMatch out` keeps, for each tumor in
-   `pairs.tsv`, the normal with the lowest `rms.logr` (one per tumor; a
+   `pairs.tsv`, the normal with the lowest `sd.logr` (one per tumor; a
    tie goes to the first pair ID) and writes `bestMatches____out` and
-   `pairing.tsv` (TUMOR, NORMAL, PAIR, rms.logr). `pairing.tsv` names
+   `pairing.tsv` (TUMOR, NORMAL, PAIR, sd.logr). `pairing.tsv` names
    the normals: it stays in the run directory and is not delivered.
    `out/` is hard-linked to `outAll/`, then the non-best pair
    directories are deleted from `out/` (whole-line match against
@@ -348,7 +349,7 @@ normal and the known sex of the sample, which we almost never have.
 mm10), by number, in both the segments and the annotation, so the
 rule does not depend on how an annotation names X (Exome `X`,
 IMPACT410/505 `23`). X is still counted and segmented: it is in
-`rms.logr` (which favors a sex-matched normal in `selectBestMatch`),
+`sd.logr` (which favors a sex-matched normal in `selectBestMatch`),
 the `X.seg.mean.*` QC values, the IGV `.seg` (renamed to X by
 `fixXChrom.R`) and the plots. Do not add X to the gene calls.
 
@@ -383,7 +384,9 @@ are still matched by pattern in `getGeneCalls.R` and
 before writing `.seg`. The `.out` file is `key = value` QC metrics.
 `parseSeqCNAOutFile()` in `include/tools.R` reads it and treats a file
 without `X.seg.mean.avg` as incomplete. selectBestMatch uses it to rank
-normals; getGeneCalls uses it to get the genome. Outputs record
+normals (`sd.logr`); getGeneCalls uses it to get the genome, to check
+the baseline (`baseline = bin.median.AUTO`) and for the noise
+(`sd.logr.flat.AUTO`). Outputs record
 `VERSION` and the repo's `git describe` (suffix `-UNCOMMITED` if the
 tree is dirty).
 
@@ -395,10 +398,21 @@ tree is dirty).
   `set.seed()` before `seqsegment()`, because DNAcopy's p-values are
   by permutation; unseeded, a rerun on the same counts can move
   breakpoints and change gene calls. The seed is in the `.out` file.
-- getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
-  When a gene overlaps several segments, the lowest `seg.mean` is used,
-  so deletions take priority over amplifications. For the Exome assay
-  the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
+- seqSegment.R: the baseline (zero) is the median of the autosomal bins
+  (`centerOnBinMedian` in `include/clusterSegs.R`), applied after
+  clustering. Segment `pValue`: normal test against 0 on the scale of
+  `sd.logr.flat.AUTO` (SD of the autosomal bins about their segment
+  level). `FDR` is written but not used for calls.
+- selectBestMatch.R: lowest `sd.logr` (SD of all bins, X included).
+- getGeneCalls.R: cutoff `|log2| > 1`, `p < 0.01`, no FDR. DEL: any
+  segment over the gene's exons below -1 with `pValue < 0.01` and at
+  least `MINDELBINS` bins (20; 1 calls micro deletions), so a partial
+  deletion is a DEL. AMP: mean of the bins in the gene span above 1
+  with p < 0.01, at least `MINAMPBINS` bins (12), and `fracAmp >=
+  MINFRACAMP` (1: the whole gene is in segments above 1), so a partial
+  gain is not an AMP. DEL has priority. This asymmetry is deliberate;
+  do not replace it with one symmetric rule. For the Exome assay the
+  canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
   Autosomes only (see chrX above).
 - `docs/methods.md` states these values; update it if they change.
   `docs/output.md` describes every deliverable, its columns, the plot

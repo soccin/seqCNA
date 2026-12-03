@@ -68,11 +68,14 @@ FACETS [Shen 2016]). The segment means are sorted, and the two
 adjacent levels that are closest are merged as long as they differ by
 less than 0.04; the level of a merged cluster is the mean of the log2
 ratios of its bins, weighted as in the segmentation. Each segment then
-takes the level of its cluster. The cluster with the smallest
-abs(level)/sqrt(number of bins), a level near 0 with many bins, is the
-baseline (the "diploid" cluster in the code) and is set to 0; all
-levels are shifted by the same amount, and the log2 ratios of the bins
-move with their segment.
+takes the level of its cluster, and the log2 ratios of the bins move
+with their segment.
+
+The baseline, the log2 ratio that is set to 0, is the median of the
+log2 ratios of the autosomal bins after clustering. All bins and
+segment levels, chromosome X included, are shifted by that amount. The
+median does not depend on the segmentation; it is the level of the
+largest part of the autosomes.
 
 seqCNA does not estimate purity or ploidy. The log2 ratios are
 relative to the baseline and are not converted to numbers of copies;
@@ -83,21 +86,23 @@ the baseline is not known to be two copies.
 Each tumor is compared with every normal in the normal set, which are
 normal samples processed and sequenced in the same way as the tumors;
 a sample that is in both sets is not compared with itself. For each
-pair the root mean square of the bin log2 ratios after clustering,
-sqrt(mean(log2R^2)), is computed over all bins, and the pair with the
+pair the standard deviation of the bin log2 ratios after clustering is
+computed over all bins, chromosome X included, and the pair with the
 smallest value is kept: the normal whose coverage pattern is closest
-to that of the tumor. Only that pair is reported.
+to that of the tumor. Only that pair is reported. The standard
+deviation does not depend on the baseline.
 
 ### Significant segments
 
-As in [Cheng 2015], the mean and standard deviation of the bin log2
-ratios in the baseline cluster are computed. For each segment a
-two-sided normal test compares its level with that mean, using the
-standard deviation of the bins (not divided by the number of bins of
-the segment) as the scale, so the p-value does not depend on the
-length of the segment. The p-values of all the segments of a tumor,
-chromosome X included, are adjusted for multiple testing by the
-Benjamini-Hochberg false discovery rate (FDR) [Benjamini 1995].
+The noise of a pair is the standard deviation of the autosomal bin
+log2 ratios about the level of their segment. For each segment a
+two-sided normal test compares its level with 0, the baseline, using
+that standard deviation (not divided by the number of bins of the
+segment) as the scale, as in [Cheng 2015], so the p-value does not
+depend on the length of the segment. The Benjamini-Hochberg false
+discovery rate (FDR) [Benjamini 1995] over all the segments of a
+tumor, chromosome X included, is also computed; it is reported but not
+used for the gene calls.
 
 ### Gene-level calls
 
@@ -110,16 +115,27 @@ For the Twist mouse exome (GRCm38/mm10) they are Ensembl release 83
 transcripts, with the transcript that overlaps the most capture
 targets as the canonical one.
 
-A gene is in a segment if one of its exons overlaps the segment. In
-each tumor a gene is given one segment: of the segments it overlaps,
-the one with the lowest log2 ratio, whether significant or not. The
-gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1, a coverage ratio more than twice or less than
-half that of the baseline. This threshold is on the log2 ratio only;
-smaller changes are not called. Because the lowest segment is chosen
-first, a gene partly in a deletion is called as a deletion, and a gene
-partly in a gain is not called if the rest of it is in a segment with
-a lower log2 ratio.
+Deletions and amplifications are called by different rules, because a
+deletion of part of a gene can remove its function, while a gain of
+part of a gene is not an amplification of the gene. The threshold for
+both is an absolute log2 ratio greater than 1, a coverage ratio more
+than twice or less than half that of the baseline, with p < 0.01 in
+the normal test above; smaller changes are not called.
+
+A gene is in a segment if one of its exons overlaps the segment. A
+gene is called deleted (DEL) if one of its segments has a log2 ratio
+below -1 with p < 0.01 and has at least 20 bins. So a gene partly in a
+deletion is called. The minimum of 20 bins leaves out deletions seen
+only in a short segment (micro deletions); it is an option of the gene
+calling (`MINDELBINS`), and with a minimum of 1 bin they are called.
+
+A gene is called amplified (AMP) if it is not called deleted and the
+whole gene is amplified. The gene is taken from its first to its last
+exon. The mean log2 ratio of the bins in that span must be above 1
+with p < 0.01 in the same normal test, the span must hold at least 12
+bins, and every bin in the span must be in a segment above 1. A gene
+partly in a gain is not called. The share of the bins that must be in
+segments above 1 is an option (`MINFRACAMP`, default 1).
 
 Calls are made on the autosomes only. A call on chromosome X would
 need a sex-matched normal and the known sex of the sample, which are
