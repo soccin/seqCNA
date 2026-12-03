@@ -22,16 +22,33 @@ ODIR=bamRelabel/${BASE}
 mkdir -p $ODIR
 
 #
+# sourceId
+#
+# The source of a relabeled copy: realpath, size in bytes and
+# modification time of $IBAM. Written to $ODIR/$OBAM.source with the
+# copy. Two runs can give different BAMs with the same base name (from
+# another directory, or delivered again with an older time); the base
+# name alone would then reuse the copy of the other BAM.
+#
+sourceId() {
+    local src
+    src=$(realpath $IBAM)
+    echo "$src $(stat -c '%s %Y' $src)"
+}
+
+#
 # reusable
 #
 # Return 0 if $ODIR/$OBAM from an earlier run can be used for $IBAM:
 # - a symlink (b37) must point at $IBAM and have an index;
 # - a relabeled copy must be newer than $IBAM (so not from an older
-#   version of it), have an index no older than itself, and pass
-#   samtools quickcheck (header and EOF block, so not truncated).
+#   version of it), have been made from this $IBAM ($OBAM.source, see
+#   sourceId), have an index no older than itself, and pass samtools
+#   quickcheck (header and EOF block, so not truncated).
 # The copy and its index are moved into place only when complete (see
 # below), but a copy from before that change may be partial; quickcheck
-# catches it.
+# catches it. A copy without $OBAM.source (made before 7.0.0) is made
+# again.
 #
 reusable() {
     local src
@@ -45,6 +62,8 @@ reusable() {
 
     [ -f $ODIR/$OBAM ] \
         && [ $ODIR/$OBAM -nt $src ] \
+        && [ -f $ODIR/$OBAM.source ] \
+        && [ "$(cat $ODIR/$OBAM.source)" == "$(sourceId)" ] \
         && [ -f $ODIR/$OBAM.bai ] \
         && [ ! $ODIR/$OBAM.bai -ot $ODIR/$OBAM ] \
         && samtools quickcheck $ODIR/$OBAM
@@ -58,7 +77,7 @@ fi
 #
 # Not reusable: remove what an earlier run left (each file by name).
 #
-for f in $OBAM $OBAM.bai ${OBAM/.bam/.bai} $OBAM.partial $OBAM.partial.bai; do
+for f in $OBAM $OBAM.bai ${OBAM/.bam/.bai} $OBAM.source $OBAM.partial $OBAM.partial.bai; do
     if [ -e $ODIR/$f ] || [ -L $ODIR/$f ]; then
         echo "removing stale $ODIR/$f"
         rm -f $ODIR/$f
@@ -72,12 +91,14 @@ if [ "$GENOME" != "b37" ]; then
     #
     # Write and index under .partial names, then move into place, so
     # that $OBAM exists only when it is complete. The index is moved
-    # last: a BAM without one is not reused.
+    # last: a BAM without one is not reused. $OBAM.source records the
+    # input (see sourceId).
     #
     samtools view -H $IBAM | egrep "^@(SQ|HD|RG|PG)" | sed 's/SN:chr/SN:/' >$ODIR/${BASE}.relabel.dict
     samtools reheader $ODIR/${BASE}.relabel.dict $IBAM >$ODIR/$OBAM.partial
     samtools index -o $ODIR/$OBAM.partial.bai $ODIR/$OBAM.partial
     mv $ODIR/$OBAM.partial $ODIR/$OBAM
+    sourceId >$ODIR/$OBAM.source
     mv $ODIR/$OBAM.partial.bai $ODIR/$OBAM.bai
 
 else
