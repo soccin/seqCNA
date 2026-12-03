@@ -818,10 +818,11 @@ In the 68 noisiest tumors only 4 of 24 clinical deletions are called.
 
 ## 10. Files
 
-The scoring scripts and their outputs are in a scratch folder,
+The scoring scripts are in `test/gene_call_eval/`, by stage. Their
+outputs are in a scratch folder,
 `/scratch/core001/bic/socci/seqCNA_centering/`, which is not kept
-permanently and is not part of this repository. Its files hold sample
-identifiers and must not be copied here as they are.
+permanently and is not part of this repository. The outputs hold
+sample identifiers and must not be copied here as they are.
 
 | Step | Script | Output read for this report |
 |---|---|---|
