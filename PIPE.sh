@@ -521,7 +521,7 @@ RUNRE="^${TAG}_.*_$$\$"
 #                        BAMs, one path per line.
 #
 #   pairing.tsv          the best normal of each tumor (TUMOR, NORMAL,
-#                        PAIR, rms.logr), written by selectBestMatch. It
+#                        PAIR, sd.logr), written by selectBestMatch. It
 #                        names the normals, so it stays out of $PROJNO/.
 #
 RUNSTATUS=00.RUNSTATUS.txt
@@ -1252,7 +1252,7 @@ waitStage SEG
 
 #
 # Stage 4: BEST, in the control job. For each tumor keep the normal with
-# the lowest rms.logr: selectBestMatch writes bestMatches____out and
+# the lowest sd.logr: selectBestMatch writes bestMatches____out and
 # pairing.tsv, one best pair per tumor, with the tumor and normal ids
 # from pairs.tsv. POST uses pairing.tsv to replace the pair ids in the
 # deliverables by tumor ids. The full set of pairs is hard-linked into
