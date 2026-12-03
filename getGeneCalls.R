@@ -53,6 +53,7 @@ args=list(
     MINAMPBINS=12L,
     MINDELBINS=20L
     )
+knownArgs=names(args)
 
 cat("###############################################################\n")
 cat("#\n# Version:",VERSION,"\n")
@@ -73,6 +74,17 @@ PCUT=0.01
 fatal <- function(...) {
     cat("\n\n    FATAL ERROR: getGeneCalls: ",...,"\n\n",sep="")
     quit(status=1)
+}
+
+#
+# parseArgs keeps any KEY=VALUE, so a misspelled option (MINDELBIN=1)
+# would be ignored and the default used. postProcess.sh passes its
+# KEY=VALUE arguments through, so stop on an unknown key.
+#
+unknownArgs=setdiff(names(args),knownArgs)
+if(len(unknownArgs)>0) {
+    fatal("unknown option(s) ",str_c(unknownArgs,collapse=", "),
+          "; known: ",str_c(knownArgs,collapse=", "))
 }
 
 if(is.na(args$MINFRACAMP) || args$MINFRACAMP<=0 || args$MINFRACAMP>1) {
@@ -197,6 +209,20 @@ callPair <- function(odir) {
         lr=lr[finite],
         segLevel=rep(segs$seg.mean,segs$num.mark)
         )
+
+    #
+    # Each bin must lie in its segment (to 1 bp; the .seg has the
+    # positions in bp, the .rda in Mb). This also checks that
+    # out$data$chrom is the chromosome number (not a factor) and maploc
+    # is in Mb: otherwise no bin would fall in a gene, with no message.
+    #
+    inSeg=bins$chrom==rep(segs$chrom,segs$num.mark) &
+        bins$start>=rep(segs$loc.start,segs$num.mark)-1 &
+        bins$start<=rep(segs$loc.end,segs$num.mark)+1
+    if(!isTRUE(all(inSeg))) {
+        fatal("bin positions do not match the segments in [",odir,"]")
+    }
+
     bins[,end:=start]
     bins=bins[chrom %in% autosomes]
 
@@ -205,8 +231,16 @@ callPair <- function(odir) {
     setkey(segs,chrom,start,end)
 
     #
-    # Segments over the exons of each gene: the lowest of all, and the
-    # lowest of those that qualify as a deletion
+    # The segment reported with each call. DEL: the lowest segment over
+    # the exons that qualifies as a deletion. AMP: the lowest segment
+    # above LOGR_CUT over the exons. With the default MINFRACAMP=1 every
+    # segment over the exons of an AMP gene is above LOGR_CUT; with a
+    # lower MINFRACAMP the lowest one need not be. If no exon lies in
+    # such a segment (exons between two segments, or only bins between
+    # exons in a gain), the lowest segment above LOGR_CUT over the gene
+    # span. An AMP gene always has one: some of its bins are in a
+    # segment above LOGR_CUT (fracAmp > 0), and each bin lies in its
+    # segment (checked above).
     #
 
     geneSeg=foverlaps(exons,segs,nomatch=NULL)
@@ -216,8 +250,13 @@ callPair <- function(odir) {
 
     segCols=c("gene","transcript","chrom","start","end","num.mark",
               "cluster","pValue","FDR","seg.mean")
-    lowSeg=unique(geneSeg,by=c("gene","transcript"))[,..segCols]
     delSeg=unique(geneSeg[isDel==TRUE],by=c("gene","transcript"))[,..segCols]
+
+    spanSeg=foverlaps(spans,segs,nomatch=NULL)
+    setorder(spanSeg,seg.mean)
+    ampSegExon=unique(geneSeg[seg.mean > LOGR_CUT],by=c("gene","transcript"))[,..segCols]
+    ampSegSpan=unique(spanSeg[seg.mean > LOGR_CUT],by=c("gene","transcript"))[,..segCols]
+    ampSeg=rbind(ampSegExon,ampSegSpan[!ampSegExon,on=.(gene,transcript)])
 
     #
     # Bins in the span of each gene
@@ -242,7 +281,7 @@ callPair <- function(odir) {
             fracAmp >= args$MINFRACAMP
         ) |>
         anti_join(dels,by=c("gene","transcript")) |>
-        inner_join(as_tibble(lowSeg),by=c("gene","transcript")) |>
+        inner_join(as_tibble(ampSeg),by=c("gene","transcript")) |>
         mutate(call="AMP",value=gene.mean,
                pCall=2*pnorm(-abs(gene.mean)/sdFlat))
 

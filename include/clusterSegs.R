@@ -68,7 +68,10 @@ clustersegs <- function(out,threshold=0.08) {
 # depend on the segmentation.
 #
 # autoBins: logical, one per row of out$data, TRUE for autosomal bins.
-# The shift is kept in out$cluster$baselineShift.
+# The shift is kept in out$cluster$baselineShift. Only out$data and
+# out$output$seg.mean are shifted: out$cluster$originalLevels are the
+# cluster levels before any centering, as clustersegs leaves them, and
+# nothing reads them.
 #
 
 centerOnBinMedian <- function(out,autoBins) {

@@ -121,7 +121,7 @@ position.
 | `ID` | Tumor ID |
 | `gene`, `transcript` | Gene symbol and Ensembl transcript |
 | `call` | `DEL` or `AMP` |
-| `chrom`, `loc.start`, `loc.end` | The segment of the call, as in the IGV file. DEL: the lowest segment that calls the deletion. AMP: the lowest segment over the gene's exons |
+| `chrom`, `loc.start`, `loc.end` | The segment of the call, as in the IGV file. DEL: the lowest segment that calls the deletion. AMP: the lowest segment above 1 over the gene's exons, or over the whole gene if no exon lies in a segment above 1 |
 | `seg.mean` | Log2 ratio of that segment, to 3 decimals |
 | `gene.mean` | Mean log2 ratio of the bins in the gene, to 3 decimals; empty if the gene holds no bin |
 | `pValue` | p-value of the call. DEL: of the segment. AMP: of the gene mean |
