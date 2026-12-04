@@ -111,6 +111,26 @@ clusterThreshold=0.04
 out.seqseg=out
 out=clustersegs(out,threshold=clusterThreshold)
 
+#
+# Baseline: the zero is the median of the autosomal bins (see
+# include/clusterSegs.R). X is 23 (human) or 20 (mouse); for any other
+# genome every bin is used.
+#
+
+XChr=NA
+if(cArgs$GENOME %in% c("hg19","b37"))
+    XChr=23
+if(cArgs$GENOME %in% c("mm10"))
+    XChr=20
+
+if(is.na(XChr)) {
+    autoBins=rep(TRUE,nrow(out$data))
+} else {
+    autoBins=as.numeric(out$data$chrom)<XChr
+}
+
+out=centerOnBinMedian(out,autoBins)
+
 out$param=list()
 out$param$binSize=binSize
 out$param$sampleId=sampleId
@@ -120,6 +140,7 @@ out$param$minBinCount=args$MINBINCOUNT
 out$param$undo=list(undo.splits="sdundo",undo.SD=undo.SD)
 out$param$genome=cArgs$GENOME
 out$param$clusterThreshold=clusterThreshold
+out$param$baseline="bin.median.AUTO"
 out$param$seed=seed
 
 #
@@ -187,6 +208,10 @@ numBins=nrow(out$data)
 writeVariable("numBins")
 writeVariable("undo.SD")
 writeVariable("seed")
+baseline="bin.median.AUTO"
+writeVariable("baseline")
+baseline.shift=out$cluster$baselineShift
+writeVariable("baseline.shift")
 writeVariable("global.mad")
 writeVariable("rms.derivative.noise")
 writeVariable("sum.logr.sq")
@@ -196,12 +221,6 @@ writeVariable("frac.logR.ltNeg2")
 
 numSegments=nrow(output)
 writeVariable("numSegments")
-
-XChr=NA
-if(cArgs$GENOME %in% c("hg19","b37"))
-    XChr=23
-if(cArgs$GENOME %in% c("mm10"))
-    XChr=20
 
 RMSD.seg.mean=sqrt(mean(output$seg.mean^2))
 autoII=output$chrom!=XChr

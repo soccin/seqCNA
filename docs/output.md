@@ -20,9 +20,9 @@ and is not named in the files.
 
 Every copy number value in the files is a log2 ratio of tumor to normal
 coverage, after GC correction and scaling for the number of reads,
-shifted so that one level of the tumor, the baseline, is 0
-(Methods, "Segment clustering and the baseline"). A positive value
-is a gain relative to the baseline, a negative value a loss.
+shifted so that the baseline, the median of the bins on the autosomes,
+is 0 (Methods, "Segment clustering and the baseline"). A positive
+value is a gain relative to the baseline, a negative value a loss.
 
 seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
