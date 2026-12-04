@@ -32,9 +32,9 @@ Source code: https://github.com/soccin/seqCNA
    identifies statistically significant breakpoints where copy number changes.
 
 5. **Clustering and baseline.** Segments at nearly the same level are merged into
-   clusters. The cluster with a level near 0 and many bins is the baseline and is set to
-   0, so positive values are gains and negative values losses relative to the tumor's
-   baseline level. Each segment gets a p-value against the bins of the baseline cluster,
+   clusters. The baseline, set to 0, is the median log2 ratio of the autosomal bins, so
+   positive values are gains and negative values losses relative to it. Each segment gets
+   a p-value against the bins of one cluster with a level near 0 and many bins,
    following the significance test of the MSK-IMPACT method [Cheng 2015], and an FDR
    over the segments of the tumor.
 
@@ -48,7 +48,7 @@ Source code: https://github.com/soccin/seqCNA
 - Tumor BAM files: hg19/b37 or mm10 (mouse support via a forked version of `seqDNAcopy`)
 - Normal BAM files: matched, unmatched or pooled. Each tumor is compared with every
   normal, and the normal whose coverage pattern is closest to the tumor's (lowest
-  `rms.logr`) is kept
+  `sd.logr`, the standard deviation of the bin log2 ratios) is kept
 
 ### Outputs
 

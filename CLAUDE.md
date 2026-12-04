@@ -168,9 +168,9 @@ task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
    `TUMORID=<tumor>` so that it also writes the plot titled with the
    tumor ID only (`_seqSeg.redacted.png`). Logs in `SLURM.03.SEG/`.
 6. BEST (control job): `selectBestMatch out` keeps, for each tumor in
-   `pairs.tsv`, the normal with the lowest `rms.logr` (one per tumor; a
+   `pairs.tsv`, the normal with the lowest `sd.logr` (one per tumor; a
    tie goes to the first pair ID) and writes `bestMatches____out` and
-   `pairing.tsv` (TUMOR, NORMAL, PAIR, rms.logr). `pairing.tsv` names
+   `pairing.tsv` (TUMOR, NORMAL, PAIR, sd.logr). `pairing.tsv` names
    the normals: it stays in the run directory and is not delivered.
    `out/` is hard-linked to `outAll/`, then the non-best pair
    directories are deleted from `out/` (whole-line match against
@@ -348,7 +348,7 @@ normal and the known sex of the sample, which we almost never have.
 mm10), by number, in both the segments and the annotation, so the
 rule does not depend on how an annotation names X (Exome `X`,
 IMPACT410/505 `23`). X is still counted and segmented: it is in
-`rms.logr` (which favors a sex-matched normal in `selectBestMatch`),
+`sd.logr` (which favors a sex-matched normal in `selectBestMatch`),
 the `X.seg.mean.*` QC values, the IGV `.seg` (renamed to X by
 `fixXChrom.R`) and the plots. Do not add X to the gene calls.
 
@@ -390,8 +390,10 @@ tree is dirty).
 ### Calling parameters
 
 - seqSegment.R: `MINBINCOUNT=35`, `undo.SD=2`, cluster merge threshold
-  0.04 (`include/clusterSegs.R`, adapted from FACETS). The cluster with
-  the smallest `abs(logR)/sqrt(nProbes)` is set to logR 0. `SEED=42`:
+  0.04 (`include/clusterSegs.R`, adapted from FACETS). The baseline
+  (logR 0) is the median of the autosomal bins (`centerOnBinMedian`),
+  applied after clustering. The segment p-value still uses the cluster
+  with the smallest `abs(logR)/sqrt(nProbes)`. `SEED=42`:
   `set.seed()` before `seqsegment()`, because DNAcopy's p-values are
   by permutation; unseeded, a rerun on the same counts can move
   breakpoints and change gene calls. The seed is in the `.out` file.

@@ -68,11 +68,13 @@ FACETS [Shen 2016]). The segment means are sorted, and the two
 adjacent levels that are closest are merged as long as they differ by
 less than 0.04; the level of a merged cluster is the mean of the log2
 ratios of its bins, weighted as in the segmentation. Each segment then
-takes the level of its cluster. The cluster with the smallest
-abs(level)/sqrt(number of bins), a level near 0 with many bins, is the
-baseline (the "diploid" cluster in the code) and is set to 0; all
-levels are shifted by the same amount, and the log2 ratios of the bins
-move with their segment.
+takes the level of its cluster, and the log2 ratios of the bins move
+with their segment.
+
+The baseline, the log2 ratio that is set to 0, is the median of the
+log2 ratios of the autosomal bins after clustering. All bins and
+segment levels, chromosome X included, are shifted by that amount. The
+median does not depend on the segmentation.
 
 seqCNA does not estimate purity or ploidy. The log2 ratios are
 relative to the baseline and are not converted to numbers of copies;
@@ -83,15 +85,18 @@ the baseline is not known to be two copies.
 Each tumor is compared with every normal in the normal set, which are
 normal samples processed and sequenced in the same way as the tumors;
 a sample that is in both sets is not compared with itself. For each
-pair the root mean square of the bin log2 ratios after clustering,
-sqrt(mean(log2R^2)), is computed over all bins, and the pair with the
+pair the standard deviation of the bin log2 ratios after clustering is
+computed over all bins, chromosome X included, and the pair with the
 smallest value is kept: the normal whose coverage pattern is closest
-to that of the tumor. Only that pair is reported.
+to that of the tumor. Only that pair is reported. The standard
+deviation does not depend on the baseline.
 
 ### Significant segments
 
 As in [Cheng 2015], the mean and standard deviation of the bin log2
-ratios in the baseline cluster are computed. For each segment a
+ratios in one cluster are computed: the cluster that had the smallest
+abs(level)/sqrt(number of bins) before the baseline was set, a level
+near 0 with many bins (the "diploid" cluster in the code). For each segment a
 two-sided normal test compares its level with that mean, using the
 standard deviation of the bins (not divided by the number of bins of
 the segment) as the scale, so the p-value does not depend on the

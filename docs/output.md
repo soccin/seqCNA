@@ -20,9 +20,9 @@ and is not named in the files.
 
 Every copy number value in the files is a log2 ratio of tumor to normal
 coverage, after GC correction and scaling for the number of reads,
-shifted so that one level of the tumor, the baseline, is 0
-(Methods, "Segment clustering and the baseline"). A positive value
-is a gain relative to the baseline, a negative value a loss.
+shifted so that the baseline, the median of the bins on the autosomes,
+is 0 (Methods, "Segment clustering and the baseline"). A positive
+value is a gain relative to the baseline, a negative value a loss.
 
 seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
@@ -63,8 +63,8 @@ pair:
 | `MAD` | Median absolute deviation (R `mad`, scaled to estimate a standard deviation) of the bin log2 ratios from their segment level: the noise in the data |
 | `nSegs` | Number of segments, chromosome X included |
 | `RMSD.Segs.noX` | Root mean square of the segment levels, chromosome X excluded; each segment counts once, whatever its length |
-| `sum.logr.sq` | Sum of the squared bin log2 ratios |
-| `rms.logr` | Root mean square of the bin log2 ratios. The normal with the lowest value is the one chosen |
+| `sd.logr` | Standard deviation of the bin log2 ratios, chromosome X included. The normal with the lowest value is the one chosen |
+| `rms.logr` | Root mean square of the bin log2 ratios |
 | `rms.logr.flat` | Root mean square of the bin log2 ratios around their segment level, another measure of the noise |
 
 Chromosome X is plotted but never called. If the tumor and the normal

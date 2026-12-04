@@ -521,7 +521,7 @@ RUNRE="^${TAG}_.*_$$\$"
 #                        BAMs, one path per line.
 #
 #   pairing.tsv          the best normal of each tumor (TUMOR, NORMAL,
-#                        PAIR, rms.logr), written by selectBestMatch. It
+#                        PAIR, sd.logr), written by selectBestMatch. It
 #                        names the normals, so it stays out of $PROJNO/.
 #
 RUNSTATUS=00.RUNSTATUS.txt
@@ -1039,10 +1039,21 @@ seqSubArray() {
             echo "$out"
             fatal "sbatch failed for stage $stage array $chunk of $nchunks"
         fi
-        jobid=${out%%;*}
-        if ! [[ $jobid =~ ^[0-9]+$ ]]; then
+
+        #
+        # --parsable prints <jobid> or <jobid>;<cluster>. stderr is
+        # captured with it, so take the last line of that form: a warning
+        # from an sbatch that still submitted must not stop the run with
+        # the array queued but not in $JOBS. Any other output goes to the
+        # log.
+        #
+        jobid=$(echo "$out" | sed -n 's/^\([0-9][0-9]*\)\(;.*\)\{0,1\}$/\1/p' | tail -1)
+        if [ -z "$jobid" ]; then
             echo "$out"
             fatal "no job id in sbatch output for stage $stage array $chunk of $nchunks"
+        fi
+        if [ "$(echo "$out" | wc -l)" -gt 1 ]; then
+            echo "$out"
         fi
         echo "$stage array $chunk of $nchunks: job $jobid, $n tasks ($taskfile)"
 
@@ -1252,7 +1263,7 @@ waitStage SEG
 
 #
 # Stage 4: BEST, in the control job. For each tumor keep the normal with
-# the lowest rms.logr: selectBestMatch writes bestMatches____out and
+# the lowest sd.logr: selectBestMatch writes bestMatches____out and
 # pairing.tsv, one best pair per tumor, with the tumor and normal ids
 # from pairs.tsv. POST uses pairing.tsv to replace the pair ids in the
 # deliverables by tumor ids. The full set of pairs is hard-linked into
