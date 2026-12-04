@@ -21,6 +21,11 @@ project adheres to
   ending in `.bam` and repeated base names. `00.RUNSTATUS.txt` and
   `cmd.sh.log` record `INPUTS` (pipeline, args, file) and
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
+- `PIPE.sh -g|--gene-panel PANEL` (TARGETTED only) calls only the genes
+  of one panel, a directory in `resources/geneAnnotations/` other than
+  `src`. It replaces the assay chosen from the genome (`ASSAY` in
+  `00.RUNSTATUS.txt`); CHECK stops if the panel has no annotation for
+  that genome. Before, other panels needed `postProcess.sh` by hand.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,

@@ -78,6 +78,19 @@ seqCNA/bin/checkRun.sh             # 0 ok, 1 failed, 2 running,
                                    # 3 sacct failed
 ```
 
+By default genes are called in the whole exome annotation (`Exome`, or
+`Mouse-Twist` for mouse). With `TARGETTED`, `-g` (`--gene-panel`) calls
+only the genes of one panel, a directory in
+`resources/geneAnnotations/` other than `src`:
+
+```bash
+sbatch seqCNA/PIPE.sh -g IMPACT505 TARGETTED
+```
+
+The run stops in CHECK if the panel has no annotation for the genome of
+the BAMs. The segments, the plots and the IGV file do not depend on the
+panel.
+
 Or run it directly, without `sbatch`, in a shell that stays up for the
 whole run (an interactive job, tmux, nohup):
 `seqCNA/PIPE.sh TARGETTED`. Run `checkRun.sh` on the same host.

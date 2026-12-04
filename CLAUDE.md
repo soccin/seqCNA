@@ -89,6 +89,7 @@ matches the `__relabel` suffix, so `s_X__` does not select `s_X1`.
 ```bash
 sbatch seqCNA/PIPE.sh TARGETTED   # BINSIZE=100 (IMPACT, exome)
 sbatch seqCNA/PIPE.sh sWGS        # BINSIZE=auto
+sbatch seqCNA/PIPE.sh -g IMPACT505 TARGETTED   # one gene panel
 seqCNA/bin/checkRun.sh            # 0 ok, 1 failed, 2 running, 3 sacct failed
 ```
 
@@ -118,9 +119,12 @@ seqCNA/postProcess.sh <Assay> [Proj_XXXXX]
 
 Valid `<Assay>` values are the directory names under
 `resources/geneAnnotations/` (excluding `src`). PIPE.sh chooses the
-assay from the genome only (b37/hg19 -> Exome, mm10/GRC_m38 ->
-Mouse-Twist); other assays (IMPACT410, IMPACT505, M-IMPACT_v*) require
-running postProcess.sh directly.
+assay from the genome (b37/hg19 -> Exome, mm10/GRC_m38 ->
+Mouse-Twist) unless `-g|--gene-panel` names one (TARGETTED only; CHECK
+stops if it has no annotation for the genome). The panel's own
+annotation is used, never a filter of the Exome calls by gene name:
+IMPACT410 has old symbols (`MLL2`, `CDKN2Ap16INK4A`) that are not in
+Exome.
 
 ## Pipeline flow (PIPE.sh)
 
