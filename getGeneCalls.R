@@ -136,8 +136,9 @@ geneEvents <- as_tibble(ff) %>%
 
 if(nrow(geneEvents)==0) {
     readmeFile=file.path(args$ODIR,"README.txt")
-    cat("\n    No significant copy number changes\n\n",file=readmeFile)
-    cat("\n    No significant copy number changes\n\n")
+    msg=paste0("\n    No significant copy number changes in the ",args$ASSAY," genes\n\n")
+    cat(msg,file=readmeFile)
+    cat(msg)
     quit()
 }
 
@@ -154,9 +155,10 @@ robustMin <- function(xx) {
 #
 # Canonical isoforms for Exome: the vcf2maf v1.6.12 override lists,
 # vendored in resources/vcf2maf/v1.6.12/ (they were read from
-# /opt/common on the LSF clusters).
+# /opt/common on the LSF clusters). They are human transcripts, so they
+# do not apply to Exome on mm10.
 #
-if(args$ASSAY %in% c("Exome")) {
+if(args$ASSAY %in% c("Exome") & genome=="b37") {
     isoDir=file.path(SDIR,"resources/vcf2maf/v1.6.12")
     iso1=read_tsv(file.path(isoDir,"isoform_overrides_uniprot"),show_col_types=FALSE)
     iso2=read_tsv(file.path(isoDir,"isoform_overrides_at_mskcc"),show_col_types=FALSE)

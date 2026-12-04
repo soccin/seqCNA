@@ -84,6 +84,11 @@ project adheres to
   always had the pair ID. Segments and calls are unchanged. Found on
   Proj_19034, the first project whose `SM:` tags were not flattened
   upstream.
+- `getGeneCalls` with `ASSAY=Exome` on mm10 wrote an empty
+  `GeneMatrix.csv` and GeneTable: it kept only the transcripts of the
+  human isoform lists. They are now used for b37 only.
+- The `README.txt` written when no gene is called names the gene panel:
+  there can be significant changes outside its genes.
 
 ## [6.0.0] - 2026-10-21
 

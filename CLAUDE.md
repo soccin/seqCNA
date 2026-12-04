@@ -400,7 +400,7 @@ tree is dirty).
 - getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
   When a gene overlaps several segments, the lowest `seg.mean` is used,
   so deletions take priority over amplifications. For the Exome assay
-  the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
+  on b37 the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
   Autosomes only (see chrX above).
 - `docs/methods.md` states these values; update it if they change.
   `docs/output.md` describes every deliverable, its columns, the plot
