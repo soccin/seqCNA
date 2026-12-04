@@ -401,6 +401,13 @@ tree is dirty).
   `set.seed()` before `seqsegment()`, because DNAcopy's p-values are
   by permutation; unseeded, a rerun on the same counts can move
   breakpoints and change gene calls. The seed is in the `.out` file.
+- Bin list: a `TARGETTED` assay with
+  `resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz` (chrom, pos of
+  the 100 bp autosomal bins to keep) is segmented on those bins only;
+  `PIPE.sh` passes `BINLIST=` to `seqSegment`, which filters
+  `counts$bb` before `seqsegment()`. X is never filtered. Only
+  IMPACT505/b37 has one (`-g IMPACT505`); no list means no filter, so
+  other assays and sWGS do not change. `docs/dev/BIN_LISTS.md`.
 - getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
   When a gene overlaps several segments, the lowest `seg.mean` is used,
   so deletions take priority over amplifications. For the Exome assay

@@ -591,6 +591,7 @@ BAMDIR=""
 GENOME_TAG=""
 GENOME=""
 ASSAY=""
+BINLIST=""
 PROJNO=""
 SAMPLES=""
 NPAIRS=""
@@ -624,6 +625,7 @@ BAMDIR=$BAMDIR
 GENOME_TAG=$GENOME_TAG
 GENOME=$GENOME
 ASSAY=$ASSAY
+BINLIST=$BINLIST
 PROJNO=$PROJNO
 NPAIRS=$NPAIRS
 SAMPLES=$SAMPLES
@@ -889,6 +891,20 @@ fi
 echo GENOME_TAG=$GENOME_TAG ASSAY=$ASSAY
 
 #
+# Bin list. A TARGETTED assay with the file
+# resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz is segmented on
+# the autosomal bins of that list only (seqSegment BINLIST=). Only
+# IMPACT505 on b37 has one, so it takes -g IMPACT505; every other
+# assay, and sWGS, is segmented on all bins as before.
+#
+BINLIST=""
+if [ "$ASSAY_TYPE" == "TARGETTED" ] \
+    && [ -s "$SDIR/resources/binLists/$ASSAY/$PANEL_GENOME/keepBins.tsv.gz" ]; then
+    BINLIST=$SDIR/resources/binLists/$ASSAY/$PANEL_GENOME/keepBins.tsv.gz
+fi
+echo BINLIST=$BINLIST
+
+#
 # Project id: from pipeline/*request.txt, else from the path.
 #
 if ls pipeline/*request.txt >/dev/null 2>&1; then
@@ -926,6 +942,7 @@ writeCmdLog() {
 	GENOME_TAG: $GENOME_TAG
 	GENOME: $GENOME
 	ASSAY: $ASSAY
+	BINLIST: $BINLIST
 	PROJNO: $PROJNO
 	INPUTS: $INPUTS
 	INPUT_FILE: $INPUT_FILE
@@ -1306,7 +1323,7 @@ while IFS=$'\t' read -r sID tumor normal oDir tumorId _; do
     if [ ! -s "$COUNTS" ]; then
         fatal "no COUNT output [$COUNTS]"
     fi
-    printf '%s\t%s\n' $sID "$SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS TUMORID=$tumorId" \
+    printf '%s\t%s\n' $sID "$SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS TUMORID=$tumorId${BINLIST:+ BINLIST=$BINLIST}" \
         >>SLURM.CTRL/SEG.tasks.tsv
 done < <(awk 'NR > 1' $PAIRS_TSV)
 

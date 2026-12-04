@@ -15,6 +15,7 @@ args=list(
     COUNTS=NULL,
     ODIR=".",
     BINSIZE="auto",
+    BINLIST="",
     MINBINCOUNT=35,
     YLIM=5,
     TUMORID="",
@@ -56,6 +57,60 @@ load(args$COUNTS)
 sampleId=counts$param$sampleId
 bb=counts$bb
 cArgs=counts$args
+
+#
+# X is 23 (human) or 20 (mouse); NA for any other genome.
+#
+
+XChr=NA
+if(cArgs$GENOME %in% c("hg19","b37"))
+    XChr=23
+if(cArgs$GENOME %in% c("mm10"))
+    XChr=20
+
+#
+# Bin list (BINLIST=file): a table with the columns chrom and pos, the
+# 100 bp bins of the autosomes to keep, as in counts$bb. Every other
+# autosomal bin is removed before segmentation. X is not filtered: the
+# list has no X bins, and X is not called (it stays in sd.logr, the
+# X.seg.mean.* values and the plot). Without BINLIST nothing is
+# removed.
+#
+
+binList=args$BINLIST
+if(binList!="") {
+
+    if(is.na(XChr)) {
+        cat("\n\n\tFATAL ERROR BINLIST is not supported for genome [",cArgs$GENOME,"]\n\n",sep="")
+        quit(status=1)
+    }
+    if(!file.exists(binList)) {
+        cat("\n\n\tFATAL ERROR no BINLIST file [",binList,"]\n\n",sep="")
+        quit(status=1)
+    }
+
+    keepBins=read.delim(binList)
+    if(!all(c("chrom","pos") %in% colnames(keepBins))) {
+        cat("\n\n\tFATAL ERROR BINLIST [",binList,"] needs the columns chrom and pos\n\n",sep="")
+        quit(status=1)
+    }
+
+    binKey=function(chrom,pos) {as.numeric(chrom)*1e9+as.numeric(pos)}
+    listed=binKey(bb$chrom,bb$pos) %in% binKey(keepBins$chrom,keepBins$pos)
+    binList.listed=nrow(keepBins)
+    binList.found=sum(listed)
+    if(binList.found==0) {
+        cat("\n\n\tFATAL ERROR no bin of BINLIST [",binList,"] is in the counts\n\n",sep="")
+        quit(status=1)
+    }
+
+    numBins100.all=nrow(bb)
+    bb=bb[listed | bb$chrom>=XChr,]
+    cat("# binList =",binList,"\n")
+    cat("# binList: ",binList.found," of ",binList.listed," listed bins are in the counts; ",
+        nrow(bb)," of ",numBins100.all," 100 bp bins kept (X included)\n",sep="")
+
+}
 
 
 if(tolower(args$BINSIZE)=="auto") {
@@ -113,15 +168,9 @@ out=clustersegs(out,threshold=clusterThreshold)
 
 #
 # Baseline: the zero is the median of the autosomal bins (see
-# include/clusterSegs.R). X is 23 (human) or 20 (mouse); for any other
-# genome every bin is used.
+# include/clusterSegs.R). X is 23 (human) or 20 (mouse), set above; for
+# any other genome every bin is used.
 #
-
-XChr=NA
-if(cArgs$GENOME %in% c("hg19","b37"))
-    XChr=23
-if(cArgs$GENOME %in% c("mm10"))
-    XChr=20
 
 if(is.na(XChr)) {
     autoBins=rep(TRUE,nrow(out$data))
@@ -142,6 +191,9 @@ out$param$genome=cArgs$GENOME
 out$param$clusterThreshold=clusterThreshold
 out$param$baseline="bin.median.AUTO"
 out$param$seed=seed
+if(binList!="") {
+    out$param$binList=binList
+}
 
 #
 # probe.seg.values is the segment means projected
@@ -212,6 +264,11 @@ writeVariable("genome")
 arg.binsize=args$BINSIZE
 writeVariable("arg.binsize")
 writeVariable("binSize")
+if(binList!="") {
+    writeVariable("binList")
+    writeVariable("binList.listed")
+    writeVariable("binList.found")
+}
 numBins=nrow(out$data)
 writeVariable("numBins")
 writeVariable("undo.SD")

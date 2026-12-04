@@ -26,6 +26,17 @@ project adheres to
   `src`. It replaces the assay chosen from the genome (`ASSAY` in
   `00.RUNSTATUS.txt`); CHECK stops if the panel has no annotation for
   that genome. Before, other panels needed `postProcess.sh` by hand.
+- Bin list for IMPACT505 on b37
+  (`resources/binLists/IMPACT505/b37/keepBins.tsv.gz`, 32,586 bins):
+  with `-g IMPACT505` the autosomes are segmented on the listed 100 bp
+  bins only (within 100 bp of a target, usable in 92% of 1,499
+  normals, not in the 5% most variable between normals). New
+  `seqSegment` argument `BINLIST=`; `PIPE.sh` sets it for a
+  `TARGETTED` assay that has a list and records `BINLIST=` in
+  `00.RUNSTATUS.txt` and `cmd.sh.log`. Chromosome X is not filtered.
+  This changes the IMPACT505 segments, the choice of the normal and
+  the gene calls. Every other assay, and `sWGS`, is unchanged.
+  `docs/dev/BIN_LISTS.md`.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,

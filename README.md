@@ -89,7 +89,10 @@ sbatch seqCNA/PIPE.sh -g IMPACT505 TARGETTED
 
 The run stops in CHECK if the panel has no annotation for the genome of
 the BAMs. The segments, the plots and the IGV file do not depend on the
-panel.
+panel, except for a panel with a bin list
+(`resources/binLists/<panel>/<genome>/keepBins.tsv.gz`; only IMPACT505
+on b37 has one): its autosomes are segmented on the bins of that list
+only (`docs/dev/BIN_LISTS.md`).
 
 Or run it directly, without `sbatch`, in a shell that stays up for the
 whole run (an interactive job, tmux, nohup):
@@ -190,6 +193,13 @@ ODIR=Directory                Directory to write output files.  Default value: "
 BINSIZE=(Integer|enum)        Size of bins in base pairs. Default value: "auto". Possible
                               values: {auto,INTEGER}. If set to "auto" then determine bin
                               size dynamically
+
+BINLIST=File                  Table with the columns chrom and pos (tab-separated, header,
+                              may be gzipped): the 100 bp autosomal bins to keep. Every
+                              other autosomal bin is removed before segmentation; X is
+                              not filtered. PIPE.sh sets it for an assay that has
+                              resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz.
+                              Default value: "" (all bins are used).
 
 MINBINCOUNT=(Integer)         Bins with this many normal counts or fewer are removed
                               before segmentation. Default value: 35.

@@ -45,6 +45,20 @@ the normal counts are summed in 50 kb bins (500 kb if the lower
 quartile is below 1), and the bin size is 100 x 50 kb divided by
 their lower quartile, rounded down to a multiple of 100 bp.
 
+### Bin list (IMPACT505)
+
+For the IMPACT505 panel on GRCh37/b37, the autosomes are segmented on
+a fixed list of 32,586 bins of 100 bp; the other autosomal bins are
+removed after the GC correction and before segmentation. A bin is on
+the list if it overlaps a capture target extended by 100 bp on each
+side, has more than 35 fragments in at least 92% of 1,499 IMPACT505
+normal samples, and is not among the 5% of these bins whose coverage
+varies most between the normals (standard deviation of the log2 of
+the count divided by the median count of the normal). Chromosome X is
+not filtered. The list removes bins outside the targets and bins
+whose coverage differs between normals for reasons other than copy
+number, which give false segments. No other assay has a bin list.
+
 ### Segmentation
 
 Bins with 35 or fewer normal fragments are removed; in targeted data
