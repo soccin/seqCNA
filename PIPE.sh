@@ -36,6 +36,8 @@
 #
 #    sbatch ./seqCNA/PIPE.sh -g IMPACT505 TARGETTED
 #
+# IMPACT505 on b37 is also segmented on its bin list, with BINSIZE=500.
+#
 # Then, at any time, from the same directory:
 #
 #    ./seqCNA/bin/checkRun.sh
@@ -168,7 +170,8 @@ function usage {
 	version=$SCRIPT_VERSION
 
 	    sWGS        Shallow Whole Genome Seq (BINSIZE=auto)
-	    TARGETTED   Targeted assays, IMPACT/EXOME/... (BINSIZE=100)
+	    TARGETTED   Targeted assays, IMPACT/EXOME/... (BINSIZE=100;
+	                500 for -g IMPACT505 on b37)
 
 	    -g PANEL    call only the genes of this panel (TARGETTED only):
 	$(genePanels | sed 's/^/                    /')
@@ -903,6 +906,17 @@ if [ "$ASSAY_TYPE" == "TARGETTED" ] \
     BINLIST=$SDIR/resources/binLists/$ASSAY/$PANEL_GENOME/keepBins.tsv.gz
 fi
 echo BINLIST=$BINLIST
+
+#
+# Bin size. IMPACT505 with its bin list is segmented in 500 bp windows
+# (the sum of the listed 100 bp bins in each window), the size at which
+# the segments agree best with the DMP calls. Every other TARGETTED
+# assay stays at 100 and sWGS at auto (set from the assay type above).
+#
+if [ -n "$BINLIST" ] && [ "$ASSAY" == "IMPACT505" ]; then
+    BINSIZE=500
+fi
+echo BINSIZE=$BINSIZE
 
 #
 # Project id: from pipeline/*request.txt, else from the path.

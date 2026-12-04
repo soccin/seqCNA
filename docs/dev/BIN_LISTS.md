@@ -48,7 +48,9 @@ Measured against the DMP segment calls of 1,477 tumors, each
 segmented against 25 normals with the normal chosen as the pipeline
 does (segments beyond +-1, no FDR test, `BINSIZE=100`), the list
 raises F1 from 0.48 to 0.69 for all segments and from 0.26 to 0.56
-for losses. The normal chosen changes for half of the tumors. The
+for losses. The normal chosen changes for half of the tumors. With
+`BINSIZE=500`, which `PIPE.sh` sets for IMPACT505 when the list is
+in use, F1 is 0.75 for all segments and 0.65 for losses. The
 analysis behind these numbers is in `segmentDeepDive_report.md`, kept
 outside the repo.
 

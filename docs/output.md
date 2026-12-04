@@ -49,8 +49,10 @@ One page per tumor, titled with the tumor ID.
   that are not shown. In targeted sequencing there are bins only in the
   capture targets, so the points are not spread evenly along the
   genome. For IMPACT505 the autosomes show only the bins of the bin
-  list (Methods, "Bin list"); chromosome X shows all its bins, so it
-  has many more points than an autosome.
+  list (Methods, "Bin list"), summed in 500 bp windows (Methods, "Bin
+  size"), so a point, and a bin in `NumBins` and `num.mark`, is one
+  window. Chromosome X shows all its bins, so it has many more points
+  than an autosome.
 - The red lines are the segments, at the level of their cluster.
 - The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
   and 1. Only segments below -1 or above 1 can be called.

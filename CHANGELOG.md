@@ -37,6 +37,11 @@ project adheres to
   This changes the IMPACT505 segments, the choice of the normal and
   the gene calls. Every other assay, and `sWGS`, is unchanged.
   `docs/dev/BIN_LISTS.md`.
+- `BINSIZE=500` for IMPACT505 on b37 (`-g IMPACT505`), set by
+  `PIPE.sh` when the assay has its bin list: the listed 100 bp bins
+  are summed in 500 bp windows before segmentation. This gives fewer
+  false segments, losses most of all, for a small loss of recall.
+  Other `TARGETTED` assays stay at 100 and `sWGS` at `auto`.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,

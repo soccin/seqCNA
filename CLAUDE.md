@@ -408,6 +408,10 @@ tree is dirty).
   `counts$bb` before `seqsegment()`. X is never filtered. Only
   IMPACT505/b37 has one (`-g IMPACT505`); no list means no filter, so
   other assays and sWGS do not change. `docs/dev/BIN_LISTS.md`.
+- Bin size: `PIPE.sh` sets `BINSIZE=500` for IMPACT505 when its bin
+  list is in use (the block after the `BINLIST` block in CHECK);
+  `TARGETTED` is otherwise 100 and `sWGS` `auto`. `seqsegment()` sums
+  the 100 bp bins per window, then applies `MINBINCOUNT` to the sum.
 - getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
   When a gene overlaps several segments, the lowest `seg.mean` is used,
   so deletions take priority over amplifications. For the Exome assay

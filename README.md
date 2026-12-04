@@ -92,7 +92,8 @@ the BAMs. The segments, the plots and the IGV file do not depend on the
 panel, except for a panel with a bin list
 (`resources/binLists/<panel>/<genome>/keepBins.tsv.gz`; only IMPACT505
 on b37 has one): its autosomes are segmented on the bins of that list
-only (`docs/dev/BIN_LISTS.md`).
+only, and IMPACT505 with `BINSIZE=500` instead of 100
+(`docs/dev/BIN_LISTS.md`).
 
 Or run it directly, without `sbatch`, in a shell that stays up for the
 whole run (an interactive job, tmux, nohup):

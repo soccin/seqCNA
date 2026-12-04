@@ -38,7 +38,10 @@ the GC content of the bin.
 ### Bin size
 
 For targeted sequencing (exome, IMPACT) the 100 bp bins are segmented
-as they are. For shallow whole-genome sequencing they are merged into
+as they are, except for IMPACT505 on GRCh37/b37: there the counts of
+the 100 bp bins of the bin list (below) are summed in windows of 500
+bp along the genome, and the windows are segmented. A window holds
+one to five listed bins. For shallow whole-genome sequencing they are merged into
 larger bins, with the size chosen for each pair so that a bin at the
 lower quartile of the normal counts holds about 100 normal fragments:
 the normal counts are summed in 50 kb bins (500 kb if the lower
@@ -60,6 +63,10 @@ whose coverage differs between normals for reasons other than copy
 number, which give false segments. No other assay has a bin list.
 
 ### Segmentation
+
+A bin below is the unit that is segmented: the 100 bp bin, the 500 bp
+window (IMPACT505) or the merged bin (shallow whole-genome
+sequencing).
 
 Bins with 35 or fewer normal fragments are removed; in targeted data
 this keeps the bins in well-covered capture targets. The log2 ratio of

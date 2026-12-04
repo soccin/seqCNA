@@ -253,8 +253,10 @@ alternating chromosomes. The y axis runs from -5 to 5; points beyond
 that are not shown. In targeted sequencing there are bins only in the
 capture targets, so the points are not spread evenly along the genome.
 For IMPACT505 the autosomes show only the bins of the bin list (Methods,
-“Bin list”); chromosome X shows all its bins, so it has many more points
-than an autosome.</li>
+“Bin list”), summed in 500 bp windows (Methods, “Bin size”), so a point,
+and a bin in <code>NumBins</code> and <code>num.mark</code>, is one
+window. Chromosome X shows all its bins, so it has many more points than
+an autosome.</li>
 <li>The red lines are the segments, at the level of their cluster.</li>
 <li>The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
 and 1. Only segments below -1 or above 1 can be called.</li>

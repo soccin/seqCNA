@@ -204,12 +204,15 @@ multiplied by 2^-f, where f is the fitted value at the GC content of the
 bin.</p>
 <h2 id="bin-size">Bin size</h2>
 <p>For targeted sequencing (exome, IMPACT) the 100 bp bins are segmented
-as they are. For shallow whole-genome sequencing they are merged into
-larger bins, with the size chosen for each pair so that a bin at the
-lower quartile of the normal counts holds about 100 normal fragments:
-the normal counts are summed in 50 kb bins (500 kb if the lower quartile
-is below 1), and the bin size is 100 x 50 kb divided by their lower
-quartile, rounded down to a multiple of 100 bp.</p>
+as they are, except for IMPACT505 on GRCh37/b37: there the counts of the
+100 bp bins of the bin list (below) are summed in windows of 500 bp
+along the genome, and the windows are segmented. A window holds one to
+five listed bins. For shallow whole-genome sequencing they are merged
+into larger bins, with the size chosen for each pair so that a bin at
+the lower quartile of the normal counts holds about 100 normal
+fragments: the normal counts are summed in 50 kb bins (500 kb if the
+lower quartile is below 1), and the bin size is 100 x 50 kb divided by
+their lower quartile, rounded down to a multiple of 100 bp.</p>
 <h2 id="bin-list-impact505">Bin list (IMPACT505)</h2>
 <p>For the IMPACT505 panel on GRCh37/b37, the autosomes are segmented on
 a fixed list of 32,586 bins of 100 bp; the other autosomal bins are
@@ -223,6 +226,9 @@ filtered. The list removes bins outside the targets and bins whose
 coverage differs between normals for reasons other than copy number,
 which give false segments. No other assay has a bin list.</p>
 <h2 id="segmentation">Segmentation</h2>
+<p>A bin below is the unit that is segmented: the 100 bp bin, the 500 bp
+window (IMPACT505) or the merged bin (shallow whole-genome
+sequencing).</p>
 <p>Bins with 35 or fewer normal fragments are removed; in targeted data
 this keeps the bins in well-covered capture targets. The log2 ratio of
 each remaining bin is log2(s x tumor + 1) - log2(normal + 1), where s is
