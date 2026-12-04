@@ -78,6 +78,24 @@ seqCNA/bin/checkRun.sh             # 0 ok, 1 failed, 2 running,
                                    # 3 sacct failed
 ```
 
+By default genes are called in the whole exome annotation (`Exome`, or
+`Mouse-Twist` for mouse). With `TARGETTED`, `-g` (`--gene-panel`) calls
+only the genes of one panel, a directory in
+`resources/geneAnnotations/` other than `src`:
+
+```bash
+sbatch seqCNA/PIPE.sh -g IMPACT505 TARGETTED
+```
+
+The run stops in CHECK if the panel has no annotation for the genome of
+the BAMs. The segments, the plots and the IGV file do not depend on the
+panel, except for a panel with a bin list
+(`resources/binLists/<panel>/<genome>/keepBins.tsv.gz`; only IMPACT505
+on b37 has one): its autosomes are segmented on the bins of that list
+only, and IMPACT505 with `BINSIZE=500` instead of 100
+(`docs/dev/BIN_LISTS.md`). IMPACT505 genes are then called by segment
+level and size, without the FDR test (`getGeneCalls MINBINS=10`).
+
 Or run it directly, without `sbatch`, in a shell that stays up for the
 whole run (an interactive job, tmux, nohup):
 `seqCNA/PIPE.sh TARGETTED`. Run `checkRun.sh` on the same host.
@@ -127,8 +145,13 @@ The email gives the release in `VERSION.md` of the checkout the script
 is run from and links to `docs/output.md` and `docs/methods.md` on
 GitHub at that tag. A delivery folder other than
 `<pi>/<invest>/Proj_<no>` for the PI and investigator of `README.txt`
-gives a `WARNING`. For a delivery by email instead, zip `seqcna/` and
-use `DELIVERY_ZIP.md`.
+gives a `WARNING`. The email states the calling rule of the run
+(`{RULE}` in the templates): FDR < 0.05 and abs(log2R) > 1, or, for an
+IMPACT505 run (`MINBINS=10` in `00.RUNSTATUS.txt`), abs(log2R) > 1 and
+at least 10 usable 100 bp bins. For a delivery by email instead, zip
+`seqcna/` and use `DELIVERY_ZIP.md`, filling in `{PROJNO}`,
+`{VERSION}` and `{RULE}` by hand; the rule text is in the email that
+`delivery.sh -n` prints.
 
 ### Normals
 
@@ -178,6 +201,13 @@ BINSIZE=(Integer|enum)        Size of bins in base pairs. Default value: "auto".
                               values: {auto,INTEGER}. If set to "auto" then determine bin
                               size dynamically
 
+BINLIST=File                  Table with the columns chrom and pos (tab-separated, header,
+                              may be gzipped): the 100 bp autosomal bins to keep. Every
+                              other autosomal bin is removed before segmentation; X is
+                              not filtered. PIPE.sh sets it for an assay that has
+                              resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz.
+                              Default value: "" (all bins are used).
+
 MINBINCOUNT=(Integer)         Bins with this many normal counts or fewer are removed
                               before segmentation. Default value: 35.
 
@@ -214,4 +244,13 @@ INPUTS=File         File containing the paths to the output directories of
                     seqSegment. Required.
 
 ODIR=Directory      Directory to write output files.  Default: "."
+
+MINBINS=(Integer)   Calling rule. 0: a gene is called if its segment has
+                    FDR < 0.05 and |seg.mean| > 1. n > 0: |seg.mean| > 1
+                    and at least n usable 100 bp bins in the segment, no
+                    FDR test. The bin counts are read from the
+                    _seqSeg.rda next to each .seg (written by
+                    seqSegment); the tables have the same columns under
+                    both rules. PIPE.sh sets 10 for IMPACT505 with its
+                    bin list. Default: 0.
 ```

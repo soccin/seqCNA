@@ -21,6 +21,38 @@ project adheres to
   ending in `.bam` and repeated base names. `00.RUNSTATUS.txt` and
   `cmd.sh.log` record `INPUTS` (pipeline, args, file) and
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
+- `PIPE.sh -g|--gene-panel PANEL` (TARGETTED only) calls only the genes
+  of one panel, a directory in `resources/geneAnnotations/` other than
+  `src`. It replaces the assay chosen from the genome (`ASSAY` in
+  `00.RUNSTATUS.txt`); CHECK stops if the panel has no annotation for
+  that genome. Before, other panels needed `postProcess.sh` by hand.
+- Bin list for IMPACT505 on b37
+  (`resources/binLists/IMPACT505/b37/keepBins.tsv.gz`, 32,586 bins):
+  with `-g IMPACT505` the autosomes are segmented on the listed 100 bp
+  bins only (within 100 bp of a target, usable in 92% of 1,499
+  normals, not in the 5% most variable between normals). New
+  `seqSegment` argument `BINLIST=`; `PIPE.sh` sets it for a
+  `TARGETTED` assay that has a list and records `BINLIST=` in
+  `00.RUNSTATUS.txt` and `cmd.sh.log`. Chromosome X is not filtered.
+  This changes the IMPACT505 segments, the choice of the normal and
+  the gene calls. Every other assay, and `sWGS`, is unchanged.
+  `docs/dev/BIN_LISTS.md`.
+- `BINSIZE=500` for IMPACT505 on b37 (`-g IMPACT505`), set by
+  `PIPE.sh` when the assay has its bin list: the listed 100 bp bins
+  are summed in 500 bp windows before segmentation. This gives fewer
+  false segments, losses most of all, for a small loss of recall.
+  Other `TARGETTED` assays stay at 100 and `sWGS` at `auto`.
+- Calling rule for IMPACT505 on b37 (`-g IMPACT505`): a gene is
+  called if its segment has `|seg.mean| > 1` and at least 10 usable
+  100 bp bins; the FDR test is not applied. New `getGeneCalls`
+  argument `MINBINS=` (default 0, the FDR rule), set to 10 by
+  `PIPE.sh` through a third argument of `postProcess.sh`, and recorded
+  as `MINBINS=` in `00.RUNSTATUS.txt` and `cmd.sh.log`. `seqSegment`
+  saves the usable 100 bp bins (normal count above `MINBINCOUNT`) of
+  each segment in the `_seqSeg.rda` (`out$param$num.bins100`), where
+  `getGeneCalls` reads them. The `.seg` files and the call tables
+  keep their columns. The delivery email says which rule was used.
+  Every other assay, and `sWGS`, keeps the FDR rule.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
@@ -84,6 +116,11 @@ project adheres to
   always had the pair ID. Segments and calls are unchanged. Found on
   Proj_19034, the first project whose `SM:` tags were not flattened
   upstream.
+- `getGeneCalls` with `ASSAY=Exome` on mm10 wrote an empty
+  `GeneMatrix.csv` and GeneTable: it kept only the transcripts of the
+  human isoform lists. They are now used for b37 only.
+- The `README.txt` written when no gene is called names the gene panel:
+  there can be significant changes outside its genes.
 
 ## [6.0.0] - 2026-10-21
 

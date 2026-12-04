@@ -36,6 +36,12 @@ bound is strict: a segment at exactly 1 or -1 is not called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR < 0.05; they can be seen in the plots and the IGV file.
 
+For IMPACT505 projects the rule is different: a gene is called when
+its segment has an absolute log2 ratio greater than 1 and at least 10
+usable 100 bp bins. The FDR is in the tables but is not used, and the
+number of usable bins is not in the tables (Methods, "Gene-level
+calls").
+
 ## `Proj_<no>___seqSeg.pdf`
 
 One page per tumor, titled with the tumor ID.
@@ -48,7 +54,11 @@ One page per tumor, titled with the tumor ID.
   alternating chromosomes. The y axis runs from -5 to 5; points beyond
   that are not shown. In targeted sequencing there are bins only in the
   capture targets, so the points are not spread evenly along the
-  genome.
+  genome. For IMPACT505 the autosomes show only the bins of the bin
+  list (Methods, "Bin list"), summed in 500 bp windows (Methods, "Bin
+  size"), so a point, and a bin in `NumBins` and `num.mark`, is one
+  window. Chromosome X shows all its bins, so it has many more points
+  than an autosome.
 - The red lines are the segments, at the level of their cluster.
 - The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
   and 1. Only segments below -1 or above 1 can be called.
@@ -98,13 +108,18 @@ The three tables list the genes called in at least one tumor
 tumor, a gene is given one segment: of the segments that its exons
 overlap, the one with the lowest log2 ratio, significant or not. The
 gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1. So a gene partly in a deletion is called as a
+ratio greater than 1 (for IMPACT505: an absolute log2 ratio greater
+than 1 and at least 10 usable 100 bp bins). So a gene partly in a deletion is called as a
 deletion, and a gene partly in a gain is not called if the rest of it
 is in a segment with a lower log2 ratio. If no gene is called in any
 tumor, the tables are not written.
 
 Genes are named by their gene symbol and the Ensembl ID of the
-canonical transcript used.
+canonical transcript used. If a gene panel was chosen for the project,
+the tables list only the genes of the panel. The human IMPACT panels
+have RefSeq IDs instead of Ensembl IDs, and for M-IMPACT_v2 the gene
+table and `GeneMatrix.csv` have one more column, `HGNC.gene`, the
+symbol of the human gene.
 
 ### `Proj_<no>___GeneTable.xlsx`
 

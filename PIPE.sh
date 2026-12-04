@@ -32,6 +32,12 @@
 #    sbatch ./seqCNA/PIPE.sh TARGETTED      # IMPACT, exome: BINSIZE=100
 #    sbatch ./seqCNA/PIPE.sh sWGS           # shallow WGS:   BINSIZE=auto
 #
+# With TARGETTED, -g limits the gene calls to one gene panel:
+#
+#    sbatch ./seqCNA/PIPE.sh -g IMPACT505 TARGETTED
+#
+# IMPACT505 on b37 is also segmented on its bin list, with BINSIZE=500.
+#
 # Then, at any time, from the same directory:
 #
 #    ./seqCNA/bin/checkRun.sh
@@ -140,16 +146,35 @@ ORIG_CMD="$SDIR/PIPE.sh $(printf '%q ' "$@")"
 ##
 # Process command args
 
+#
+# genePanels
+#
+# Print the gene panels: the directories in resources/geneAnnotations/
+# other than src.
+#
+genePanels() {
+    local d
+
+    for d in "$SDIR"/resources/geneAnnotations/*/; do
+        basename $d
+    done | grep -vx src
+}
+
 function usage {
     cat <<-END_USAGE
 
 	usage: sbatch seqCNA/PIPE.sh <sWGS|TARGETTED>
 	       sbatch seqCNA/PIPE.sh <sWGS|TARGETTED> BAM [BAM ...]
 	       sbatch seqCNA/PIPE.sh -i|--inputs FILE <sWGS|TARGETTED>
+	       sbatch seqCNA/PIPE.sh -g|--gene-panel PANEL ... TARGETTED ...
 	version=$SCRIPT_VERSION
 
 	    sWGS        Shallow Whole Genome Seq (BINSIZE=auto)
-	    TARGETTED   Targeted assays, IMPACT/EXOME/... (BINSIZE=100)
+	    TARGETTED   Targeted assays, IMPACT/EXOME/... (BINSIZE=100;
+	                500 for -g IMPACT505 on b37)
+
+	    -g PANEL    call only the genes of this panel (TARGETTED only):
+	$(genePanels | sed 's/^/                    /')
 
 	    BAM ...     the BAMs, given on the command line
 	    -i FILE     the BAMs and their types, one per line in FILE:
@@ -175,8 +200,8 @@ function usage {
 	exists with other content).
 
 	The genome is read from the BAM headers (b37 or mm10 families) and
-	picks the gene annotation assay: Exome or Mouse-Twist. For other
-	assays run postProcess.sh by hand afterwards.
+	picks the gene panel, Exome or Mouse-Twist, unless -g is given. The
+	panel must have an annotation for that genome.
 
 	END_USAGE
     exit 1
@@ -191,6 +216,7 @@ function usage {
 #             their types (tumor or normal)
 #
 INPUT_FILE=""
+GENE_PANEL=""
 POSARGS=()
 while [ "$#" -gt 0 ]; do
     case $1 in
@@ -202,6 +228,13 @@ while [ "$#" -gt 0 ]; do
                 usage
             fi
             INPUT_FILE=$2
+            shift 2
+            ;;
+        -g|--gene-panel)
+            if [ "$#" -lt 2 ] || [ -z "$2" ] || [ -n "$GENE_PANEL" ]; then
+                usage
+            fi
+            GENE_PANEL=$2
             shift 2
             ;;
         -*)
@@ -257,6 +290,19 @@ case $ASSAY_TYPE in
         usage
         ;;
 esac
+
+if [ -n "$GENE_PANEL" ]; then
+    if [ "$ASSAY_TYPE" != "TARGETTED" ]; then
+        echo
+        echo "    FATAL ERROR: -g|--gene-panel is for TARGETTED only"
+        usage
+    fi
+    if ! genePanels | grep -qxF -e "$GENE_PANEL"; then
+        echo
+        echo "    FATAL ERROR: unknown gene panel [$GENE_PANEL]"
+        usage
+    fi
+fi
 
 #
 # trim STRING
@@ -464,10 +510,9 @@ if [ "$INPUTS" != "file" ] && { [ ! -s tumors ] || [ ! -s normals ]; }; then
 		END_NOBAMS
         exit 1
     fi
-    if [ "$INPUTS" == "pipeline" ]; then
-        SUBMIT_HINT="sbatch seqCNA/PIPE.sh $ASSAY_ARG"
-    else
-        SUBMIT_HINT="sbatch seqCNA/PIPE.sh $ASSAY_ARG <the same BAMs>"
+    SUBMIT_HINT="sbatch seqCNA/PIPE.sh ${GENE_PANEL:+-g $GENE_PANEL }$ASSAY_ARG"
+    if [ "$INPUTS" != "pipeline" ]; then
+        SUBMIT_HINT="$SUBMIT_HINT <the same BAMs>"
     fi
     cat <<-END_SAMPLES
 
@@ -549,6 +594,8 @@ BAMDIR=""
 GENOME_TAG=""
 GENOME=""
 ASSAY=""
+BINLIST=""
+MINBINS=""
 PROJNO=""
 SAMPLES=""
 NPAIRS=""
@@ -582,6 +629,8 @@ BAMDIR=$BAMDIR
 GENOME_TAG=$GENOME_TAG
 GENOME=$GENOME
 ASSAY=$ASSAY
+BINLIST=$BINLIST
+MINBINS=$MINBINS
 PROJNO=$PROJNO
 NPAIRS=$NPAIRS
 SAMPLES=$SAMPLES
@@ -813,6 +862,9 @@ done
 # assay; the GENOME= argument of getPairedCounts is taken after the FIX
 # stage from the relabeled BAM (see below), as seqCNA.sh did.
 #
+# -g replaces that assay by the given gene panel, which must have an
+# annotation for the genome (the directory names getGeneCalls.R uses).
+#
 FIRST_TAG=""
 for BAM in $BAMS; do
     BUILD=$($SDIR/GenomeData/getGenomeBuildBAM.sh $BAM) \
@@ -828,12 +880,59 @@ GENOME_TAG=$FIRST_TAG
 
 if [[ $GENOME_TAG =~ b37|hg19 ]]; then
     ASSAY=Exome
+    PANEL_GENOME=b37
 elif [[ $GENOME_TAG =~ ^mm10|GRC_m38 ]]; then
     ASSAY=Mouse-Twist
+    PANEL_GENOME=mm10
 else
     fatal "unknown genome [$GENOME_TAG]; supported: b37, b37_dmp, b37+mm10, mm10, GRC_m38"
 fi
+if [ -n "$GENE_PANEL" ]; then
+    if [ ! -s "$SDIR/resources/geneAnnotations/$GENE_PANEL/$PANEL_GENOME/gene_annotations.txt.gz" ]; then
+        fatal "gene panel [$GENE_PANEL] has no $PANEL_GENOME annotation; the BAMs are on [$GENOME_TAG]"
+    fi
+    ASSAY=$GENE_PANEL
+fi
 echo GENOME_TAG=$GENOME_TAG ASSAY=$ASSAY
+
+#
+# Bin list. A TARGETTED assay with the file
+# resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz is segmented on
+# the autosomal bins of that list only (seqSegment BINLIST=). Only
+# IMPACT505 on b37 has one, so it takes -g IMPACT505; every other
+# assay, and sWGS, is segmented on all bins as before.
+#
+BINLIST=""
+if [ "$ASSAY_TYPE" == "TARGETTED" ] \
+    && [ -s "$SDIR/resources/binLists/$ASSAY/$PANEL_GENOME/keepBins.tsv.gz" ]; then
+    BINLIST=$SDIR/resources/binLists/$ASSAY/$PANEL_GENOME/keepBins.tsv.gz
+fi
+echo BINLIST=$BINLIST
+
+#
+# Bin size. IMPACT505 with its bin list is segmented in 500 bp windows
+# (the sum of the listed 100 bp bins in each window), the size at which
+# the segments agree best with the DMP calls. Every other TARGETTED
+# assay stays at 100 and sWGS at auto (set from the assay type above).
+#
+if [ -n "$BINLIST" ] && [ "$ASSAY" == "IMPACT505" ]; then
+    BINSIZE=500
+fi
+echo BINSIZE=$BINSIZE
+
+#
+# Calling rule. IMPACT505 with its bin list: a segment is called by its
+# level (|seg.mean| > 1) and its size, at least 10 usable 100 bp bins
+# (num.bins100 in the _seqSeg.rda), with no FDR test (getGeneCalls
+# MINBINS=10).
+# MINBINS empty: the default rule, FDR < 0.05 and |seg.mean| > 1, for
+# every other assay and sWGS.
+#
+MINBINS=""
+if [ -n "$BINLIST" ] && [ "$ASSAY" == "IMPACT505" ]; then
+    MINBINS=10
+fi
+echo MINBINS=$MINBINS
 
 #
 # Project id: from pipeline/*request.txt, else from the path.
@@ -873,6 +972,8 @@ writeCmdLog() {
 	GENOME_TAG: $GENOME_TAG
 	GENOME: $GENOME
 	ASSAY: $ASSAY
+	BINLIST: $BINLIST
+	MINBINS: $MINBINS
 	PROJNO: $PROJNO
 	INPUTS: $INPUTS
 	INPUT_FILE: $INPUT_FILE
@@ -1253,7 +1354,7 @@ while IFS=$'\t' read -r sID tumor normal oDir tumorId _; do
     if [ ! -s "$COUNTS" ]; then
         fatal "no COUNT output [$COUNTS]"
     fi
-    printf '%s\t%s\n' $sID "$SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS TUMORID=$tumorId" \
+    printf '%s\t%s\n' $sID "$SDIR/seqSegment BINSIZE=$BINSIZE ODIR=$oDir COUNTS=$COUNTS TUMORID=$tumorId${BINLIST:+ BINLIST=$BINLIST}" \
         >>SLURM.CTRL/SEG.tasks.tsv
 done < <(awk 'NR > 1' $PAIRS_TSV)
 
@@ -1317,7 +1418,7 @@ fi
 #
 POST_MEM_GB=$(( 8 + (nBest * 100 + 999) / 1000 ))
 seqSub POST all SLURM.04.POST SHORT "-n 1 -M ${POST_MEM_GB}G" \
-    $SDIR/postProcess.sh $ASSAY $PROJNO
+    $SDIR/postProcess.sh $ASSAY $PROJNO $MINBINS
 
 waitStage POST
 

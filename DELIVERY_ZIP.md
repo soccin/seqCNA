@@ -13,7 +13,7 @@ You will find the following files (output.pdf, in the same folder, describes eac
 - Proj_{PROJNO}___IGV.seg has the output of the DNAcopy CBS segmentation algorithm. This file can be loaded into IGV to view a genome-wide figure.
 
 - GeneMatrix.csv, SegmentMatrix.csv, Proj_{PROJNO}___GeneTable.xlsx
-  These files have gene-level and segment-level _significant_ calls, where segments are scored as significant if the FDR < 0.05 and abs(log2R) > 1. Calls are made on the autosomes only. Changes below this threshold are not called; they can be seen in the plots and the IGV file (see output.pdf).
+  These files have gene-level and segment-level _significant_ calls, where segments are scored as significant if {RULE}. Calls are made on the autosomes only. Changes below this threshold are not called; they can be seen in the plots and the IGV file (see output.pdf).
 
   * Proj_{PROJNO}___GeneTable.xlsx has significant gene calls with the spanning segments along with their FDR value and log2 ratios
 

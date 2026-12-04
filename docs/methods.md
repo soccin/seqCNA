@@ -38,14 +38,35 @@ the GC content of the bin.
 ### Bin size
 
 For targeted sequencing (exome, IMPACT) the 100 bp bins are segmented
-as they are. For shallow whole-genome sequencing they are merged into
+as they are, except for IMPACT505 on GRCh37/b37: there the counts of
+the 100 bp bins of the bin list (below) are summed in windows of 500
+bp along the genome, and the windows are segmented. A window holds
+one to five listed bins. For shallow whole-genome sequencing they are merged into
 larger bins, with the size chosen for each pair so that a bin at the
 lower quartile of the normal counts holds about 100 normal fragments:
 the normal counts are summed in 50 kb bins (500 kb if the lower
 quartile is below 1), and the bin size is 100 x 50 kb divided by
 their lower quartile, rounded down to a multiple of 100 bp.
 
+### Bin list (IMPACT505)
+
+For the IMPACT505 panel on GRCh37/b37, the autosomes are segmented on
+a fixed list of 32,586 bins of 100 bp; the other autosomal bins are
+removed after the GC correction and before segmentation. A bin is on
+the list if it overlaps a capture target extended by 100 bp on each
+side, has more than 35 fragments in at least 92% of 1,499 IMPACT505
+normal samples, and is not among the 5% of these bins whose coverage
+varies most between the normals (standard deviation of the log2 of
+the count divided by the median count of the normal). Chromosome X is
+not filtered. The list removes bins outside the targets and bins
+whose coverage differs between normals for reasons other than copy
+number, which give false segments. No other assay has a bin list.
+
 ### Segmentation
+
+A bin below is the unit that is segmented: the 100 bp bin, the 500 bp
+window (IMPACT505) or the merged bin (shallow whole-genome
+sequencing).
 
 Bins with 35 or fewer normal fragments are removed; in targeted data
 this keeps the bins in well-covered capture targets. The log2 ratio of
@@ -113,7 +134,9 @@ isoform lists of vcf2maf v1.6.12 (the MSKCC and UniProt overrides);
 nine genes have two transcripts in these lists, and both are used.
 For the Twist mouse exome (GRCm38/mm10) they are Ensembl release 83
 transcripts, with the transcript that overlaps the most capture
-targets as the canonical one.
+targets as the canonical one. If a gene panel (such as IMPACT505) was
+chosen for the project, only the genes of the panel are called, with
+the transcripts of the panel's annotation.
 
 A gene is in a segment if one of its exons overlaps the segment. In
 each tumor a gene is given one segment: of the segments it overlaps,
@@ -125,6 +148,17 @@ smaller changes are not called. Because the lowest segment is chosen
 first, a gene partly in a deletion is called as a deletion, and a gene
 partly in a gain is not called if the rest of it is in a segment with
 a lower log2 ratio.
+
+For IMPACT505 on GRCh37/b37 the rule is different. The gene is called
+if its segment has an absolute log2 ratio greater than 1 and holds at
+least 10 usable 100 bp bins: bins of the bin list with more than 35
+normal fragments, in the windows of the segment. The FDR is computed
+and reported but not used. This rule was chosen by comparing the
+segments of 1,477 IMPACT505 tumors with their clinical MSK-IMPACT
+copy number segments: there, the FDR test removed true segments
+(recall 0.74 to 0.57) for a small gain in precision, and the size
+rule removes the segments of one to a few bins, which are mostly
+false.
 
 Calls are made on the autosomes only. A call on chromosome X would
 need a sex-matched normal and the known sex of the sample, which are
