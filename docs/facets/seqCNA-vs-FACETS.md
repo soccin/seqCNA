@@ -48,7 +48,7 @@ Source code: https://github.com/soccin/seqCNA
 - Tumor BAM files: hg19/b37 or mm10 (mouse support via a forked version of `seqDNAcopy`)
 - Normal BAM files: matched, unmatched or pooled. Each tumor is compared with every
   normal, and the normal whose coverage pattern is closest to the tumor's (lowest
-  `rms.logr`) is kept
+  `sd.logr`, the standard deviation of the bin log2 ratios) is kept
 
 ### Outputs
 

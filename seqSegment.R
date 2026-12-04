@@ -163,6 +163,14 @@ rms.logr.flat=sqrt(mean((out$dat[,3]-probe.seg.values)^2))
 frac.logR.ltNeg2=mean(out$dat[,3] < -2)
 
 #
+# sd.logr: SD of every bin, X included. selectBestMatch keeps the normal
+# with the lowest value. Unlike rms.logr it does not depend on where the
+# zero is.
+#
+
+sd.logr=sd(out$data[is.finite(out$data[,3]),3])
+
+#
 # mean of diploid cluster and sd for dmp-style significance
 #
 
@@ -218,6 +226,7 @@ writeVariable("sum.logr.sq")
 writeVariable("rms.logr")
 writeVariable("rms.logr.flat")
 writeVariable("frac.logR.ltNeg2")
+writeVariable("sd.logr")
 
 numSegments=nrow(output)
 writeVariable("numSegments")
@@ -271,8 +280,8 @@ plot2Panels <- function(out) {
 
     text(0.5,YLIM+.5-1.4,
         paste(
-            "sum.logr.sq =",
-            formatC(sum.logr.sq,format="f"),
+            "sd.logr =",
+            formatC(sd.logr,format="f"),
             "rms.logr =",
             formatC(rms.logr,format="f"),
             "rms.logr.flat =",
@@ -307,8 +316,8 @@ plot1Panels <- function(out) {
             )
 
     label2=paste(
-            "sum.logr.sq =",
-            formatC(sum.logr.sq,format="f"),
+            "sd.logr =",
+            formatC(sd.logr,format="f"),
             "rms.logr =",
             formatC(rms.logr,format="f"),
             "rms.logr.flat =",

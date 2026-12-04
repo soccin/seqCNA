@@ -85,10 +85,11 @@ the baseline is not known to be two copies.
 Each tumor is compared with every normal in the normal set, which are
 normal samples processed and sequenced in the same way as the tumors;
 a sample that is in both sets is not compared with itself. For each
-pair the root mean square of the bin log2 ratios after clustering,
-sqrt(mean(log2R^2)), is computed over all bins, and the pair with the
+pair the standard deviation of the bin log2 ratios after clustering is
+computed over all bins, chromosome X included, and the pair with the
 smallest value is kept: the normal whose coverage pattern is closest
-to that of the tumor. Only that pair is reported.
+to that of the tumor. Only that pair is reported. The standard
+deviation does not depend on the baseline.
 
 ### Significant segments
 
