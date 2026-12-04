@@ -53,8 +53,9 @@ bSync() {
 # Filter for sacct -P output: a row for array tasks that have not
 # started is one row with a task range, ID_[1-5,8%100]; print it once per
 # task as ID_1 ... ID_5, ID_8, with the other fields unchanged (%N, the
-# throttle, is dropped). Other rows pass through. Every caller then has
-# one row per task, as for a plain job.
+# throttle, is dropped). A range with a step, 1-9:2, gives every second
+# task; PIPE.sh submits no steps, but Slurm accepts them. Other rows pass
+# through. Every caller then has one row per task, as for a plain job.
 #
 expandArrayRows() {
     awk -F'|' -v OFS='|' '
@@ -67,12 +68,20 @@ expandArrayRows() {
             sub(/%.*/, "", spec)
             n = split(spec, parts, ",")
             for (i = 1; i <= n; i++) {
+                step = 1
+                if (split(parts[i], rs, ":") == 2) {
+                    parts[i] = rs[1]
+                    step = rs[2] + 0
+                    if (step < 1) {
+                        step = 1
+                    }
+                }
                 if (split(parts[i], ab, "-") == 2) {
                     lo = ab[1]; hi = ab[2]
                 } else {
                     lo = parts[i]; hi = parts[i]
                 }
-                for (t = lo + 0; t <= hi + 0; t++) {
+                for (t = lo + 0; t <= hi + 0; t += step) {
                     $1 = base "_" t
                     print
                 }

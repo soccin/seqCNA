@@ -80,8 +80,8 @@ cancels by array id (`squeue %F`).
 | LSF (v5, `seqCNA.sh` / `PIPE.sh`) | Slurm (through the shim) | Note |
 | --- | --- | --- |
 | FIX `-W 24:00` | `-n 1 -M 4G`, SHORT | LSF `24:00` is 24 hours; to the shim it would be 24 minutes. The job links or reheaders one BAM: seconds |
-| COUNT `-W 24:00 -n 2 -R "rusage[mem=16]"` | `-n 2 -M 8G`, SHORT | measured: 176 s and 2.0 GB peak RSS for a 9.0 GB exome pair |
-| SEG `-W 24:00 -n 2 -R "rusage[mem=16]" -w "post_done(...)"` | `-n 2 -M 8G`, SHORT | measured: 66 s, 2.7 GB. `-w` removed: Slurm needs numeric ids and an `afterok` on a failed parent pends forever |
+| COUNT `-W 24:00 -n 2 -R "rusage[mem=16]"` | `-c 2 --mem=8G`, SHORT, `sbatch --array` (not the shim; see "Job arrays") | measured: 176 s and 2.0 GB peak RSS for a 9.0 GB exome pair |
+| SEG `-W 24:00 -n 2 -R "rusage[mem=16]" -w "post_done(...)"` | `-c 2 --mem=8G`, SHORT, `sbatch --array` | measured: 66 s, 2.7 GB. `-w` removed: Slurm needs numeric ids and an `afterok` on a failed parent pends forever |
 | `convert` in `PIPE.sh` | `magick` in `postProcess.sh` | ImageMagick 7 from `/usersoftware/core001/common/RHEL_8/imagemagick/7.1.2-33` |
 
 `-M` is the job's total memory and a hard cgroup cap; LSF `rusage` was

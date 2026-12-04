@@ -1039,10 +1039,21 @@ seqSubArray() {
             echo "$out"
             fatal "sbatch failed for stage $stage array $chunk of $nchunks"
         fi
-        jobid=${out%%;*}
-        if ! [[ $jobid =~ ^[0-9]+$ ]]; then
+
+        #
+        # --parsable prints <jobid> or <jobid>;<cluster>. stderr is
+        # captured with it, so take the last line of that form: a warning
+        # from an sbatch that still submitted must not stop the run with
+        # the array queued but not in $JOBS. Any other output goes to the
+        # log.
+        #
+        jobid=$(echo "$out" | sed -n 's/^\([0-9][0-9]*\)\(;.*\)\{0,1\}$/\1/p' | tail -1)
+        if [ -z "$jobid" ]; then
             echo "$out"
             fatal "no job id in sbatch output for stage $stage array $chunk of $nchunks"
+        fi
+        if [ "$(echo "$out" | wc -l)" -gt 1 ]; then
+            echo "$out"
         fi
         echo "$stage array $chunk of $nchunks: job $jobid, $n tasks ($taskfile)"
 
