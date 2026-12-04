@@ -29,7 +29,8 @@ source(file.path(SDIR,"include/globals.R"))
 args=list(
     ASSAY=NULL,
     INPUTS=NULL,
-    ODIR="."
+    ODIR=".",
+    MINBINS=0L
     )
 
 cat("###############################################################\n")
@@ -94,7 +95,44 @@ getSegFileFromOutDir <- function(odir) {
     segFile=dir(odir,pattern="_seqSeg.seg",full.names=T)
 }
 
-segs=rbindlist(lapply(lapply(outDirs,getSegFileFromOutDir),fread))
+#
+# Calling rule. MINBINS=0 (default): FDR < QCUT and |seg.mean| >
+# LOGR_CUT. MINBINS=n, n > 0: |seg.mean| > LOGR_CUT and at least n
+# usable 100 bp bins in the segment; no FDR test. PIPE.sh sets MINBINS
+# for IMPACT505 with its bin list.
+#
+# The number of usable 100 bp bins of each segment is not in the .seg
+# file: seqSegment saves it in the _seqSeg.rda next to it
+# (out$param$num.bins100, one value per row of the .seg). It is read
+# only when MINBINS > 0, as the column num.bins100, and is removed
+# again before the tables are written, so the tables have the same
+# columns under both rules.
+#
+
+MINBINS=args$MINBINS
+
+readSegs <- function(odir) {
+    seg=fread(getSegFileFromOutDir(odir))
+    if(MINBINS>0) {
+        rdaFile=dir(odir,pattern="_seqSeg.rda",full.names=T)
+        bins100=NULL
+        if(len(rdaFile)==1) {
+            rdaEnv=new.env()
+            load(rdaFile,envir=rdaEnv)
+            bins100=rdaEnv$out$param$num.bins100
+        }
+        if(is.null(bins100) || len(bins100)!=nrow(seg)) {
+            cat("\n\n    FATAL ERROR: getGeneCalls: MINBINS needs num.bins100 in the",
+                "_seqSeg.rda of [",odir,"]; rerun seqSegment (stage SEG) with this version\n\n")
+            quit(status=1)
+        }
+        seg$num.bins100=bins100
+    }
+    seg
+}
+
+segs=rbindlist(lapply(outDirs,readSegs))
+
 segs$chrom=as.character(segs$chrom)
 segs=segs[chrom %in% autosomes]
 setkey(segs,chrom,loc.start,loc.end)
@@ -127,8 +165,16 @@ chromOrder=c(seq(1:99),"X","Y","M","MT")
 QCUT=0.05
 LOGR_CUT=1
 
-geneEvents <- as_tibble(ff) %>%
-    filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT) %>%
+if(MINBINS>0) {
+    ffCalled <- as_tibble(ff) %>%
+        filter(abs(seg.mean)>LOGR_CUT & num.bins100>=MINBINS) %>%
+        select(-num.bins100)
+} else {
+    ffCalled <- as_tibble(ff) %>%
+        filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT)
+}
+
+geneEvents <- ffCalled %>%
     mutate(seg.mean=round(seg.mean,3)) %>%
     spread(ID,seg.mean,fill=NA) %>%
     mutate(chrom=factor(chrom,levels=chromOrder)) %>%
@@ -184,9 +230,8 @@ if(args$ASSAY=="M-IMPACT_v2") {
 
 write_csv(geneCalls,file.path(args$ODIR,paste0("GeneMatrix.csv")))
 
-geneTable <- as_tibble(ff) %>%
+geneTable <- ffCalled %>%
     filter(transcript %in% canonicalIsoforms) %>%
-    filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT) %>%
     arrange(seg.mean) %>%
     distinct(ID,gene,transcript,.keep_all=T) %>%
     select(ID,gene,transcript,chrom,loc.start,loc.end,seg.mean,FDR) %>%

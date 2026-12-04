@@ -149,6 +149,17 @@ first, a gene partly in a deletion is called as a deletion, and a gene
 partly in a gain is not called if the rest of it is in a segment with
 a lower log2 ratio.
 
+For IMPACT505 on GRCh37/b37 the rule is different. The gene is called
+if its segment has an absolute log2 ratio greater than 1 and holds at
+least 10 usable 100 bp bins: bins of the bin list with more than 35
+normal fragments, in the windows of the segment. The FDR is computed
+and reported but not used. This rule was chosen by comparing the
+segments of 1,477 IMPACT505 tumors with their clinical MSK-IMPACT
+copy number segments: there, the FDR test removed true segments
+(recall 0.74 to 0.57) for a small gain in precision, and the size
+rule removes the segments of one to a few bins, which are mostly
+false.
+
 Calls are made on the autosomes only. A call on chromosome X would
 need a sex-matched normal and the known sex of the sample, which are
 rarely available. Chromosome X is still counted, segmented and

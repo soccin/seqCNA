@@ -595,6 +595,7 @@ GENOME_TAG=""
 GENOME=""
 ASSAY=""
 BINLIST=""
+MINBINS=""
 PROJNO=""
 SAMPLES=""
 NPAIRS=""
@@ -629,6 +630,7 @@ GENOME_TAG=$GENOME_TAG
 GENOME=$GENOME
 ASSAY=$ASSAY
 BINLIST=$BINLIST
+MINBINS=$MINBINS
 PROJNO=$PROJNO
 NPAIRS=$NPAIRS
 SAMPLES=$SAMPLES
@@ -919,6 +921,20 @@ fi
 echo BINSIZE=$BINSIZE
 
 #
+# Calling rule. IMPACT505 with its bin list: a segment is called by its
+# level (|seg.mean| > 1) and its size, at least 10 usable 100 bp bins
+# (num.bins100 in the _seqSeg.rda), with no FDR test (getGeneCalls
+# MINBINS=10).
+# MINBINS empty: the default rule, FDR < 0.05 and |seg.mean| > 1, for
+# every other assay and sWGS.
+#
+MINBINS=""
+if [ -n "$BINLIST" ] && [ "$ASSAY" == "IMPACT505" ]; then
+    MINBINS=10
+fi
+echo MINBINS=$MINBINS
+
+#
 # Project id: from pipeline/*request.txt, else from the path.
 #
 if ls pipeline/*request.txt >/dev/null 2>&1; then
@@ -957,6 +973,7 @@ writeCmdLog() {
 	GENOME: $GENOME
 	ASSAY: $ASSAY
 	BINLIST: $BINLIST
+	MINBINS: $MINBINS
 	PROJNO: $PROJNO
 	INPUTS: $INPUTS
 	INPUT_FILE: $INPUT_FILE
@@ -1401,7 +1418,7 @@ fi
 #
 POST_MEM_GB=$(( 8 + (nBest * 100 + 999) / 1000 ))
 seqSub POST all SLURM.04.POST SHORT "-n 1 -M ${POST_MEM_GB}G" \
-    $SDIR/postProcess.sh $ASSAY $PROJNO
+    $SDIR/postProcess.sh $ASSAY $PROJNO $MINBINS
 
 waitStage POST
 

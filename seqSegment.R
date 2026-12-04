@@ -233,6 +233,29 @@ FDR <- p.adjust(pVal,"fdr")
 
 numSegments=nrow(out$output)
 
+#
+# num.bins100: the number of usable 100 bp bins (normal count above
+# MINBINCOUNT, after the bin list) in the windows of each segment. A
+# window of BINSIZE bp is one row of out$data and holds one or more
+# 100 bp bins, so this measures the size of a segment in the same unit
+# at every BINSIZE; num.mark counts windows. It is saved in the
+# _seqSeg.rda as out$param$num.bins100, one value per row of
+# out$output, and read from there by getGeneCalls MINBINS=. It is not
+# written to the .seg file, whose columns do not change.
+#
+
+winKey=function(chrom,pos) {as.numeric(chrom)*1e9+floor(as.numeric(pos)/binSize)}
+usableWin=winKey(bb$chrom[bb$normal>args$MINBINCOUNT],bb$pos[bb$normal>args$MINBINCOUNT])
+usableWins=sort(unique(usableWin))
+usablePerWin=tabulate(match(usableWin,usableWins),nbins=length(usableWins))
+dataBins100=usablePerWin[match(winKey(out$data$chrom,out$data$maploc*1e6),usableWins)]
+dataBins100[is.na(dataBins100)]=0
+num.bins100=integer(numSegments)
+for(ii in seq(numSegments)) {
+    num.bins100[ii]=sum(dataBins100[out$segRows[ii,1]:out$segRows[ii,2]])
+}
+out$param$num.bins100=num.bins100
+
 save(out,file=file.path(args$ODIR,paste0(sampleId,"_seqSeg",".rda")),compress=T)
 output=out$output
 output$loc.start=output$loc.start*1.e6

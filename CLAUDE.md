@@ -233,7 +233,11 @@ After the pipeline:
   the first `README.txt` going up to `Proj_<no>`; there is no fallback
   to `README.md`. The email is built from `tmpldeliveryEmail_01.txt`,
   then `_02` (call tables) or `_03` (no significant calls), then `_99`,
-  with `{PROJNO}`, `{RUNDIR}` and `{VERSION}` filled in.
+  with `{PROJNO}`, `{RUNDIR}`, `{VERSION}` and `{RULE}` filled in.
+  `{RULE}` is the calling rule of the run, from `MINBINS=` in
+  `00.RUNSTATUS.txt`: "the FDR < 0.05 and abs(log2R) > 1", or for
+  IMPACT505 the level and size rule. Keep the two texts in
+  `delivery.sh` in step with `getGeneCalls.R`.
   `DELIVERY_ZIP.md` is the email to use, by hand, when the results go
   out as a ZIP attachment. The templates and `DELIVERY_ZIP.md` are not
   wrapped: each paragraph and list item is one line, so that the email
@@ -412,7 +416,15 @@ tree is dirty).
   list is in use (the block after the `BINLIST` block in CHECK);
   `TARGETTED` is otherwise 100 and `sWGS` `auto`. `seqsegment()` sums
   the 100 bp bins per window, then applies `MINBINCOUNT` to the sum.
-- getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
+- getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`
+  (`MINBINS=0`, the default). With `MINBINS=n`: `|seg.mean| > 1` and
+  `num.bins100 >= n`, no FDR test. `PIPE.sh` sets `MINBINS=10` for
+  IMPACT505 with its bin list and passes it as the third argument of
+  `postProcess.sh`. `num.bins100` (usable 100 bp bins in each segment)
+  is saved by seqSegment in the `_seqSeg.rda` as
+  `out$param$num.bins100`, one value per row of the `.seg`;
+  getGeneCalls reads it only when `MINBINS > 0`. Do not add columns
+  to the `.seg` or to the call tables: their formats are fixed.
   When a gene overlaps several segments, the lowest `seg.mean` is used,
   so deletions take priority over amplifications. For the Exome assay
   on b37 the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.

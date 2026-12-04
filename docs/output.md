@@ -36,6 +36,12 @@ bound is strict: a segment at exactly 1 or -1 is not called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR < 0.05; they can be seen in the plots and the IGV file.
 
+For IMPACT505 projects the rule is different: a gene is called when
+its segment has an absolute log2 ratio greater than 1 and at least 10
+usable 100 bp bins. The FDR is in the tables but is not used, and the
+number of usable bins is not in the tables (Methods, "Gene-level
+calls").
+
 ## `Proj_<no>___seqSeg.pdf`
 
 One page per tumor, titled with the tumor ID.
@@ -102,7 +108,8 @@ The three tables list the genes called in at least one tumor
 tumor, a gene is given one segment: of the segments that its exons
 overlap, the one with the lowest log2 ratio, significant or not. The
 gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1. So a gene partly in a deletion is called as a
+ratio greater than 1 (for IMPACT505: an absolute log2 ratio greater
+than 1 and at least 10 usable 100 bp bins). So a gene partly in a deletion is called as a
 deletion, and a gene partly in a gain is not called if the rest of it
 is in a segment with a lower log2 ratio. If no gene is called in any
 tumor, the tables are not written.
