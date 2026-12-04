@@ -224,9 +224,10 @@ named in the files.</p>
 class="header-section-number">1</span> Log2 ratios</h1>
 <p>Every copy number value in the files is a log2 ratio of tumor to
 normal coverage, after GC correction and scaling for the number of
-reads, shifted so that one level of the tumor, the baseline, is 0
-(Methods, “Segment clustering and the baseline”). A positive value is a
-gain relative to the baseline, a negative value a loss.</p>
+reads, shifted so that the baseline, the median of the bins on the
+autosomes, is 0 (Methods, “Segment clustering and the baseline”). A
+positive value is a gain relative to the baseline, a negative value a
+loss.</p>
 <p>seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
 converted to numbers of copies, and the baseline is not known to be two
@@ -291,13 +292,13 @@ noise in the data</td>
 segment counts once, whatever its length</td>
 </tr>
 <tr>
-<td><code>sum.logr.sq</code></td>
-<td>Sum of the squared bin log2 ratios</td>
+<td><code>sd.logr</code></td>
+<td>Standard deviation of the bin log2 ratios, chromosome X included.
+The normal with the lowest value is the one chosen</td>
 </tr>
 <tr>
 <td><code>rms.logr</code></td>
-<td>Root mean square of the bin log2 ratios. The normal with the lowest
-value is the one chosen</td>
+<td>Root mean square of the bin log2 ratios</td>
 </tr>
 <tr>
 <td><code>rms.logr.flat</code></td>
@@ -367,7 +368,11 @@ gene partly in a gain is not called if the rest of it is in a segment
 with a lower log2 ratio. If no gene is called in any tumor, the tables
 are not written.</p>
 <p>Genes are named by their gene symbol and the Ensembl ID of the
-canonical transcript used.</p>
+canonical transcript used. If a gene panel was chosen for the project,
+the tables list only the genes of the panel. The human IMPACT panels
+have RefSeq IDs instead of Ensembl IDs, and for M-IMPACT_v2 the gene
+table and <code>GeneMatrix.csv</code> have one more column,
+<code>HGNC.gene</code>, the symbol of the human gene.</p>
 <h2 data-number="4.1" id="proj_no___genetable.xlsx"><span
 class="header-section-number">4.1</span>
 <code>Proj_&lt;no&gt;___GeneTable.xlsx</code></h2>

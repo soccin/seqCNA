@@ -113,7 +113,9 @@ isoform lists of vcf2maf v1.6.12 (the MSKCC and UniProt overrides);
 nine genes have two transcripts in these lists, and both are used.
 For the Twist mouse exome (GRCm38/mm10) they are Ensembl release 83
 transcripts, with the transcript that overlaps the most capture
-targets as the canonical one.
+targets as the canonical one. If a gene panel (such as IMPACT505) was
+chosen for the project, only the genes of the panel are called, with
+the transcripts of the panel's annotation.
 
 A gene is in a segment if one of its exons overlaps the segment. In
 each tumor a gene is given one segment: of the segments it overlaps,

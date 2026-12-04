@@ -104,7 +104,11 @@ is in a segment with a lower log2 ratio. If no gene is called in any
 tumor, the tables are not written.
 
 Genes are named by their gene symbol and the Ensembl ID of the
-canonical transcript used.
+canonical transcript used. If a gene panel was chosen for the project,
+the tables list only the genes of the panel. The human IMPACT panels
+have RefSeq IDs instead of Ensembl IDs, and for M-IMPACT_v2 the gene
+table and `GeneMatrix.csv` have one more column, `HGNC.gene`, the
+symbol of the human gene.
 
 ### `Proj_<no>___GeneTable.xlsx`
 
