@@ -11,8 +11,10 @@
 #   GENOME      assembly for the database (b37, hg19, mm10, hybrid)
 #
 # The PI and the investigator are the user names (the part before @,
-# lowercased) of "Lab head / PI email" and "Your email" in the first
-# README.txt found going up from the current directory to Proj_<PROJNO>.
+# lowercased) of "Lab head / PI email" and "Your email" in the request
+# form: the first README.txt (older projects) or REQUEST.txt (newer;
+# same "Key: value" lines) found going up from the current directory to
+# Proj_<PROJNO>, README.txt first in each folder, as in adagio.
 # Called by delivery.sh. From ATAC-seq's bin/readme2yaml.R.
 #
 
@@ -58,19 +60,21 @@ if (length(proj_idx) == 0) {
 search_dirs <- rev(max(proj_idx):length(path_parts)) |>
   map_chr(\(i) fs::path_join(path_parts[seq_len(i)]))
 readme_file <- search_dirs |>
-  fs::path("README.txt") |>
+  map(\(d) fs::path(d, c("README.txt", "REQUEST.txt"))) |>
+  unlist() |>
   keep(fs::file_exists) |>
   head(1)
 if (length(readme_file) == 0) {
   cat(str_glue("
-    Could not find README.txt, so the PI and the investigator for the
-    delivery database are not known. It was looked for in:
+    Could not find README.txt or REQUEST.txt, so the PI and the
+    investigator for the delivery database are not known. They were
+    looked for in:
 
 {str_c('        ', search_dirs, collapse = '\n')}
 
-    Please put the project's README.txt (with the 'Your email:' and
-    'Lab head / PI email:' lines) in one of these folders and run the
-    delivery again. Nothing has been delivered.
+    Please put the project's README.txt or REQUEST.txt (with the
+    'Your email:' and 'Lab head / PI email:' lines) in one of these
+    folders and run the delivery again. Nothing has been delivered.
 
 
 "))
@@ -83,9 +87,9 @@ readme <- tibble(line = read_lines(readme_file)) |>
   separate_wider_delim(line, ": ", names = c("key", "value"), too_many = "merge") |>
   mutate(across(everything(), str_trim))
 
-#' The user name of the email address in one README.txt field
+#' The user name of the email address in one request form field
 #'
-#' @param field README.txt key, e.g. "Your email"
+#' @param field request form key, e.g. "Your email"
 #' @return the part before @, lowercased
 email_user <- function(field) {
   value <- readme |>

@@ -13,8 +13,8 @@
 #   - checks the deliverables in <ProjNo>/ and that none of the tables
 #     names a normal (pairing.tsv);
 #   - writes project.yaml for the bicdelivery permissions database,
-#     from the run and the first README.txt found going up from here
-#     to Proj_<no> (bin/readme2yaml.R);
+#     from the run and the first README.txt or REQUEST.txt found going
+#     up from here to Proj_<no> (bin/readme2yaml.R);
 #   - copies the deliverables and the PDF and HTML of docs/methods.md
 #     and docs/output.md (docs/MAKE_DOCS.sh) of this checkout to
 #     DELIVERY/r_NNN/seqcna. The .md files, the PNGs (titled with the
@@ -342,20 +342,20 @@ fi
 echo
 
 ##
-# project.yaml first: a missing or unreadable README.txt stops the
-# delivery before anything is copied.
+# project.yaml first: a missing or unreadable README.txt or
+# REQUEST.txt stops the delivery before anything is copied.
 
 "$SDIR/bin/rscript.sh" "$SDIR/bin/readme2yaml.R" "$PROJNO" "$ODIR" "$CURRDIR" "$ASSEMBLY"
 echo
 
 #
-# The database takes pi and invest from README.txt; the delivery folder
-# is usually named after the same two users.
+# The database takes pi and invest from README.txt or REQUEST.txt; the
+# delivery folder is usually named after the same two users.
 #
 YAML_PI=$(sed -n 's/^pi: //p' project.yaml)
 YAML_INVEST=$(sed -n 's/^invest: //p' project.yaml)
 if [[ "$ODIR" != "$DROOT/$YAML_PI/$YAML_INVEST/$PROJ" ]]; then
-    warn "$ODIR is not $DROOT/<pi>/<invest>/$PROJ for pi=$YAML_PI invest=$YAML_INVEST of README.txt"
+    warn "$ODIR is not $DROOT/<pi>/<invest>/$PROJ for pi=$YAML_PI invest=$YAML_INVEST of the request form (README.txt or REQUEST.txt)"
 fi
 
 ##
