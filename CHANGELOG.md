@@ -86,14 +86,14 @@ FDR test gave F1 0.676 (precision 0.650, recall 0.705). Report:
   gave too many gene calls that the clinical pipeline does not make
   (gene-level precision 0.65 against 0.75 with the test). New
   `getGeneCalls` argument `MINBINS=` (default 0, no size rule), set
-  to 10 by
-  `PIPE.sh` through a third argument of `postProcess.sh`, and recorded
-  as `MINBINS=` in `00.RUNSTATUS.txt` and `cmd.sh.log`. `seqSegment`
-  saves the usable 100 bp bins (normal count above `MINBINCOUNT`) of
-  each segment in the `_seqSeg.rda` (`out$param$num.bins100`), where
-  `getGeneCalls` reads them. The `.seg` files and the call tables
-  keep their columns. The delivery email says which rule was used.
-  Every other assay, and `sWGS`, has no size rule.
+  to 10 by `PIPE.sh` through a third argument of `postProcess.sh`,
+  and recorded as `MINBINS=` in `00.RUNSTATUS.txt` and `cmd.sh.log`.
+  `seqSegment` saves the usable 100 bp bins (normal count above
+  `MINBINCOUNT`) of each segment in the `_seqSeg.rda`
+  (`out$param$num.bins100`), where `getGeneCalls` reads them. The
+  `.seg` files and the call tables keep their columns. The delivery
+  email says which rule was used. Every other assay, and `sWGS`, has
+  no size rule.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
@@ -123,6 +123,15 @@ FDR test gave F1 0.676 (precision 0.650, recall 0.705). Report:
   put each paragraph and list item on one line. They were wrapped at
   72 columns, and the line breaks stayed in the text when it was
   pasted into a mail client. The wording is unchanged.
+- Checks that stop with a message where a wrong value would have been
+  written. `seqSegment` stops if the position of a row of `out$data`
+  is not the center of a `BINSIZE` window (`num.bins100` would count
+  0 bins for it and drop its calls), and if no autosomal bin has a
+  finite log2 ratio (the baseline would be `NA`); its log gives the
+  number of windows with no usable 100 bp bin. `getGeneCalls` stops
+  if `MINBINS=` is not a whole number, 0 or more, and
+  `postProcess.sh` if its third argument is not. Outputs are
+  unchanged.
 
 ### Fixed
 - Relabeled BAMs can be reused again. Since the Slurm port,
@@ -139,8 +148,9 @@ FDR test gave F1 0.676 (precision 0.650, recall 0.705). Report:
   in `bamRelabel/`.
 - Very large runs failed in POST. BEST listed the pair directories
   with `ls -d out/*/*/*`; past `ARG_MAX` (2,097,152 bytes) `ls` fails,
-  `|| true` hid it, and no pair directory was removed from `out/`. POST then ran on every pair and `getGeneCalls`
-  crashed in `foverlaps` (more than 2^31 rows). `PIPE.sh` now lists
+  `|| true` hid it, and no pair directory was removed from `out/`.
+  POST then ran on every pair and `getGeneCalls` crashed in
+  `foverlaps` (more than 2^31 rows). `PIPE.sh` now lists
   them with `find`, stops if the listing fails, and stops if `out/`
   does not hold one pair directory per tumor after the prune. Found on
   a 1,000 tumor x 25 normal run (25,000 pairs); a 12,500-pair run was

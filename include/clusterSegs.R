@@ -73,7 +73,11 @@ clustersegs <- function(out,threshold=0.08) {
 
 centerOnBinMedian <- function(out,autoBins) {
 
-    shift=median(out$data[autoBins & is.finite(out$data[,3]),3])
+    useBins=autoBins & is.finite(out$data[,3])
+    if(!any(useBins)) {
+        stop("centerOnBinMedian: no autosomal bin with a finite log2 ratio; cannot set the baseline")
+    }
+    shift=median(out$data[useBins,3])
 
     out$data[,3]=out$data[,3]-shift
     out$output$seg.mean=out$output$seg.mean-shift
