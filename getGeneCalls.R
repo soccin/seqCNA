@@ -16,7 +16,7 @@ convertGeneSymbolsMouseToHuman <- function(mgg) {
 
 }
 
-VERSION="6.0.0"
+VERSION="7.2.0"
 
 SNAME=Sys.getenv("SNAME")
 SDIR=Sys.getenv("SDIR")
