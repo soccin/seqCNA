@@ -224,9 +224,10 @@ named in the files.</p>
 class="header-section-number">1</span> Log2 ratios</h1>
 <p>Every copy number value in the files is a log2 ratio of tumor to
 normal coverage, after GC correction and scaling for the number of
-reads, shifted so that one level of the tumor, the baseline, is 0
-(Methods, “Segment clustering and the baseline”). A positive value is a
-gain relative to the baseline, a negative value a loss.</p>
+reads, shifted so that the baseline, the median of the bins on the
+autosomes, is 0 (Methods, “Segment clustering and the baseline”). A
+positive value is a gain relative to the baseline, a negative value a
+loss.</p>
 <p>seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
 converted to numbers of copies, and the baseline is not known to be two
@@ -238,6 +239,9 @@ bound is strict: a segment at exactly 1 or -1 is not called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR &lt; 0.05; they can be seen in the plots and the IGV
 file.</p>
+<p>For IMPACT505 projects the segment must also have at least 10 usable
+100 bp bins. The number of usable bins is not in the tables (Methods,
+“Gene-level calls”).</p>
 <h1 data-number="2" id="proj_no___seqseg.pdf"><span
 class="header-section-number">2</span>
 <code>Proj_&lt;no&gt;___seqSeg.pdf</code></h1>
@@ -250,8 +254,12 @@ or 20 (mouse).</li>
 <li>Each point is the log2 ratio of one bin, light blue and gray on
 alternating chromosomes. The y axis runs from -5 to 5; points beyond
 that are not shown. In targeted sequencing there are bins only in the
-capture targets, so the points are not spread evenly along the
-genome.</li>
+capture targets, so the points are not spread evenly along the genome.
+For IMPACT505 the autosomes show only the bins of the bin list (Methods,
+“Bin list”), summed in 500 bp windows (Methods, “Bin size”), so a point,
+and a bin in <code>NumBins</code> and <code>num.mark</code>, is one
+window. Chromosome X shows all its bins, so it has many more points than
+an autosome.</li>
 <li>The red lines are the segments, at the level of their cluster.</li>
 <li>The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
 and 1. Only segments below -1 or above 1 can be called.</li>
@@ -291,13 +299,13 @@ noise in the data</td>
 segment counts once, whatever its length</td>
 </tr>
 <tr>
-<td><code>sum.logr.sq</code></td>
-<td>Sum of the squared bin log2 ratios</td>
+<td><code>sd.logr</code></td>
+<td>Standard deviation of the bin log2 ratios, chromosome X included.
+The normal with the lowest value is the one chosen</td>
 </tr>
 <tr>
 <td><code>rms.logr</code></td>
-<td>Root mean square of the bin log2 ratios. The normal with the lowest
-value is the one chosen</td>
+<td>Root mean square of the bin log2 ratios</td>
 </tr>
 <tr>
 <td><code>rms.logr.flat</code></td>
@@ -362,12 +370,17 @@ class="header-section-number">4</span> Gene call tables</h1>
 gene is given one segment: of the segments that its exons overlap, the
 one with the lowest log2 ratio, significant or not. The gene is called
 if that segment has FDR &lt; 0.05 and an absolute log2 ratio greater
-than 1. So a gene partly in a deletion is called as a deletion, and a
-gene partly in a gain is not called if the rest of it is in a segment
-with a lower log2 ratio. If no gene is called in any tumor, the tables
-are not written.</p>
+than 1 (for IMPACT505: and at least 10 usable 100 bp bins). So a gene
+partly in a deletion is called as a deletion, and a gene partly in a
+gain is not called if the rest of it is in a segment with a lower log2
+ratio. If no gene is called in any tumor, the tables are not
+written.</p>
 <p>Genes are named by their gene symbol and the Ensembl ID of the
-canonical transcript used.</p>
+canonical transcript used. If a gene panel was chosen for the project,
+the tables list only the genes of the panel. The human IMPACT panels
+have RefSeq IDs instead of Ensembl IDs, and for M-IMPACT_v2 the gene
+table and <code>GeneMatrix.csv</code> have one more column,
+<code>HGNC.gene</code>, the symbol of the human gene.</p>
 <h2 data-number="4.1" id="proj_no___genetable.xlsx"><span
 class="header-section-number">4.1</span>
 <code>Proj_&lt;no&gt;___GeneTable.xlsx</code></h2>

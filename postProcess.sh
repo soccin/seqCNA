@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# postProcess.sh AssayName [ProjectName]
+# postProcess.sh AssayName [ProjectName [MinBins]]
 #
 # Collect the per-pair results under out/ into the project deliverables
 # directory <ProjectName>/: the PNGs, the merged IGV .seg (X chromosome
@@ -26,7 +26,7 @@ export SDIR="$( cd "$( dirname "$0" )" && pwd )"
 source $SDIR/bin/loadTools.sh
 
 if [ "$#" -lt "1" ]; then
-    echo "usage: postProcess.sh AssayName [ProjectName]"
+    echo "usage: postProcess.sh AssayName [ProjectName [MinBins]]"
     echo
     echo "Assays"
     ls -1 $SDIR/resources/geneAnnotations | fgrep -v src | awk '{print "   "$1}'
@@ -44,9 +44,15 @@ echo
 echo projectName=$projectName
 echo
 
+#
+# MinBins: the size rule of getGeneCalls (MINBINS=), added to the
+# default rule, FDR < 0.05 and |seg.mean| > 1. Not given: no size rule.
+#
+minBins=${3:-}
+
 assay=$1
 if [ ! -e "$SDIR/resources/geneAnnotations/$assay" ]; then
-    echo "usage: postProcess.sh AssayName [ProjectName]"
+    echo "usage: postProcess.sh AssayName [ProjectName [MinBins]]"
     echo ""
     echo "[$assay] is not a valid assay name"
     echo
@@ -79,7 +85,7 @@ echo
 
 find out -type f  | fgrep .seg | perl -pe 's|/[^/]+$|\n|' >lodir
 
-$SDIR/getGeneCalls ASSAY=$assay INPUTS=lodir ODIR=$projectName
+$SDIR/getGeneCalls ASSAY=$assay INPUTS=lodir ODIR=$projectName${minBins:+ MINBINS=$minBins}
 
 echo
 echo "redactDeliverables"

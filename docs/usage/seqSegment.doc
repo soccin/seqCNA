@@ -13,6 +13,13 @@ BINSIZE=(Integer|enum)        Size of bins in base pairs. Default value: "auto".
                               values: {auto,INTEGER}. If set to "auto" then determine bin
                               size dynamically
 
+BINLIST=File                  Table with the columns chrom and pos (tab-separated, header,
+                              may be gzipped): the 100 bp autosomal bins to keep. Every
+                              other autosomal bin is removed before segmentation; X is
+                              not filtered. PIPE.sh sets it for an assay that has
+                              resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz.
+                              Default value: "" (all bins are used).
+
 MINBINCOUNT=(Integer)         Bins with this many normal counts or fewer are removed
                               before segmentation. Default value: 35.
 

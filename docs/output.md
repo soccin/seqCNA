@@ -20,9 +20,9 @@ and is not named in the files.
 
 Every copy number value in the files is a log2 ratio of tumor to normal
 coverage, after GC correction and scaling for the number of reads,
-shifted so that one level of the tumor, the baseline, is 0
-(Methods, "Segment clustering and the baseline"). A positive value
-is a gain relative to the baseline, a negative value a loss.
+shifted so that the baseline, the median of the bins on the autosomes,
+is 0 (Methods, "Segment clustering and the baseline"). A positive
+value is a gain relative to the baseline, a negative value a loss.
 
 seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
@@ -36,6 +36,10 @@ bound is strict: a segment at exactly 1 or -1 is not called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR < 0.05; they can be seen in the plots and the IGV file.
 
+For IMPACT505 projects the segment must also have at least 10 usable
+100 bp bins. The number of usable bins is not in the tables (Methods,
+"Gene-level calls").
+
 ## `Proj_<no>___seqSeg.pdf`
 
 One page per tumor, titled with the tumor ID.
@@ -48,7 +52,11 @@ One page per tumor, titled with the tumor ID.
   alternating chromosomes. The y axis runs from -5 to 5; points beyond
   that are not shown. In targeted sequencing there are bins only in the
   capture targets, so the points are not spread evenly along the
-  genome.
+  genome. For IMPACT505 the autosomes show only the bins of the bin
+  list (Methods, "Bin list"), summed in 500 bp windows (Methods, "Bin
+  size"), so a point, and a bin in `NumBins` and `num.mark`, is one
+  window. Chromosome X shows all its bins, so it has many more points
+  than an autosome.
 - The red lines are the segments, at the level of their cluster.
 - The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
   and 1. Only segments below -1 or above 1 can be called.
@@ -63,8 +71,8 @@ pair:
 | `MAD` | Median absolute deviation (R `mad`, scaled to estimate a standard deviation) of the bin log2 ratios from their segment level: the noise in the data |
 | `nSegs` | Number of segments, chromosome X included |
 | `RMSD.Segs.noX` | Root mean square of the segment levels, chromosome X excluded; each segment counts once, whatever its length |
-| `sum.logr.sq` | Sum of the squared bin log2 ratios |
-| `rms.logr` | Root mean square of the bin log2 ratios. The normal with the lowest value is the one chosen |
+| `sd.logr` | Standard deviation of the bin log2 ratios, chromosome X included. The normal with the lowest value is the one chosen |
+| `rms.logr` | Root mean square of the bin log2 ratios |
 | `rms.logr.flat` | Root mean square of the bin log2 ratios around their segment level, another measure of the noise |
 
 Chromosome X is plotted but never called. If the tumor and the normal
@@ -98,13 +106,18 @@ The three tables list the genes called in at least one tumor
 tumor, a gene is given one segment: of the segments that its exons
 overlap, the one with the lowest log2 ratio, significant or not. The
 gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1. So a gene partly in a deletion is called as a
+ratio greater than 1 (for IMPACT505: and at least 10 usable 100 bp
+bins). So a gene partly in a deletion is called as a
 deletion, and a gene partly in a gain is not called if the rest of it
 is in a segment with a lower log2 ratio. If no gene is called in any
 tumor, the tables are not written.
 
 Genes are named by their gene symbol and the Ensembl ID of the
-canonical transcript used.
+canonical transcript used. If a gene panel was chosen for the project,
+the tables list only the genes of the panel. The human IMPACT panels
+have RefSeq IDs instead of Ensembl IDs, and for M-IMPACT_v2 the gene
+table and `GeneMatrix.csv` have one more column, `HGNC.gene`, the
+symbol of the human gene.
 
 ### `Proj_<no>___GeneTable.xlsx`
 

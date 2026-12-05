@@ -21,8 +21,63 @@ project adheres to
   ending in `.bam` and repeated base names. `00.RUNSTATUS.txt` and
   `cmd.sh.log` record `INPUTS` (pipeline, args, file) and
   `INPUT_FILE`; the BAM list is in `out/pipeline_info/inputBams.txt`.
+- `PIPE.sh -g|--gene-panel PANEL` (TARGETTED only) calls only the genes
+  of one panel, a directory in `resources/geneAnnotations/` other than
+  `src`. It replaces the assay chosen from the genome (`ASSAY` in
+  `00.RUNSTATUS.txt`); CHECK stops if the panel has no annotation for
+  that genome. Before, other panels needed `postProcess.sh` by hand.
+- Bin list for IMPACT505 on b37
+  (`resources/binLists/IMPACT505/b37/keepBins.tsv.gz`, 32,586 bins):
+  with `-g IMPACT505` the autosomes are segmented on the listed 100 bp
+  bins only (within 100 bp of a target, usable in 92% of 1,499
+  normals, not in the 5% most variable between normals). New
+  `seqSegment` argument `BINLIST=`; `PIPE.sh` sets it for a
+  `TARGETTED` assay that has a list and records `BINLIST=` in
+  `00.RUNSTATUS.txt` and `cmd.sh.log`. Chromosome X is not filtered.
+  This changes the IMPACT505 segments, the choice of the normal and
+  the gene calls. Every other assay, and `sWGS`, is unchanged.
+  `docs/dev/BIN_LISTS.md`.
+- `BINSIZE=500` for IMPACT505 on b37 (`-g IMPACT505`), set by
+  `PIPE.sh` when the assay has its bin list: the listed 100 bp bins
+  are summed in 500 bp windows before segmentation. This gives fewer
+  false segments, losses most of all, for a small loss of recall.
+  Other `TARGETTED` assays stay at 100 and `sWGS` at `auto`.
+- Calling rule for IMPACT505 on b37 (`-g IMPACT505`): a gene is
+  called if its segment has FDR < 0.05, `|seg.mean| > 1` and at least
+  10 usable 100 bp bins. The size rule is added to the FDR and level
+  rule; a version without the FDR test was tried on 1,477 tumors and
+  gave too many gene calls that the clinical pipeline does not make
+  (gene-level precision 0.65 against 0.75 with the test). New
+  `getGeneCalls` argument `MINBINS=` (default 0, no size rule), set
+  to 10 by
+  `PIPE.sh` through a third argument of `postProcess.sh`, and recorded
+  as `MINBINS=` in `00.RUNSTATUS.txt` and `cmd.sh.log`. `seqSegment`
+  saves the usable 100 bp bins (normal count above `MINBINCOUNT`) of
+  each segment in the `_seqSeg.rda` (`out$param$num.bins100`), where
+  `getGeneCalls` reads them. The `.seg` files and the call tables
+  keep their columns. The delivery email says which rule was used.
+  Every other assay, and `sWGS`, has no size rule.
 
 ### Changed
+- COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,
+  at most 10,000 tasks per array) instead of one job per pair. At
+  25,000 pairs each stage took about 3.5 hours just to submit, because
+  slurmctld allows each user 2 requests a second; the jobs themselves
+  ran 1 to 3 minutes. New `bin/runArrayTask.sh` runs one task's line
+  of `SLURM.CTRL/<STAGE>.<n>.tasks`. `jobs.tsv` has one row per task
+  (`<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`).
+  `slurmTools.sh` gains `expandArrayRows` for sacct rows of tasks that
+  have not started; `bKill` cancels by array id; `checkRun.sh` queries
+  sacct by array id. FIX and POST are unchanged.
+- The pair list is built with one `getSampleTag.sh` call per BAM, not
+  one per pair. At 1,000 tumors x 25 normals the per-pair calls took
+  about an hour (25,000 x 0.13 s) before the first COUNT job was
+  submitted; now about two minutes. `pairs.tsv` is unchanged.
+- COUNT jobs are always SHORT. `runClass`, `RATE_COUNT` and
+  `SEQCNA_SHORT_MAX_MIN` are removed. COUNT runs at about 0.33 min/GB
+  of input, so a pair would need about 360 GB to reach the SHORT
+  walltime (1:59:00), and the per-pair `stat` calls added work to
+  every submission.
 - The POST job asks for 8 GB plus 100 MB per best pair, rounded up to
   whole GB, instead of a fixed 8 GB. `getGeneCalls` joins the
   annotation against the segments of all pairs at once; a 500-pair
@@ -33,6 +88,27 @@ project adheres to
   pasted into a mail client. The wording is unchanged.
 
 ### Fixed
+- Relabeled BAMs can be reused again. Since the Slurm port,
+  `PIPE.sh` refused a directory holding `bamRelabel/`, so a rerun
+  rebuilt every relabeled BAM. Now only the run records, `out/` and
+  `outAll/` stop a rerun. `fixChromosomeNames.sh` reuses an existing
+  output only if it is complete: a symlink must point at the source
+  BAM; a copy must be newer than the source, indexed, and pass
+  `samtools quickcheck`. Anything else is removed and rebuilt. New
+  copies are written under a `.partial` name and moved into place,
+  so a killed FIX job no longer leaves a truncated BAM that looks
+  finished. `tumorBams` and `normalBams` come from this run's input
+  BAMs (`out/pipeline_info/relabeledBams.txt`), not from every BAM
+  in `bamRelabel/`.
+- Very large runs failed in POST. BEST listed the pair directories
+  with `ls -d out/*/*/*`; past `ARG_MAX` (2,097,152 bytes) `ls` fails,
+  `|| true` hid it, and no pair directory was removed from `out/`. POST then ran on every pair and `getGeneCalls`
+  crashed in `foverlaps` (more than 2^31 rows). `PIPE.sh` now lists
+  them with `find`, stops if the listing fails, and stops if `out/`
+  does not hold one pair directory per tumor after the prune. Found on
+  a 1,000 tumor x 25 normal run (25,000 pairs); a 12,500-pair run was
+  under the limit. The prune no longer prints every removed path, only
+  the count.
 - Sample IDs with `-` (or any other character `make.names` changes)
   failed in POST: `redactDeliverables.R` stopped with "not in
   pairing.tsv". `DNAcopy::CNA` builds a data frame with
@@ -44,6 +120,11 @@ project adheres to
   always had the pair ID. Segments and calls are unchanged. Found on
   Proj_19034, the first project whose `SM:` tags were not flattened
   upstream.
+- `getGeneCalls` with `ASSAY=Exome` on mm10 wrote an empty
+  `GeneMatrix.csv` and GeneTable: it kept only the transcripts of the
+  human isoform lists. They are now used for b37 only.
+- The `README.txt` written when no gene is called names the gene panel:
+  there can be significant changes outside its genes.
 
 ## [6.0.0] - 2026-10-21
 

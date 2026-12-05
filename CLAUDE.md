@@ -51,7 +51,9 @@ The pipeline runs from a project directory with this repo checked out
 (or linked) as `seqCNA/` inside it. All outputs go to the current
 directory. One run per project directory, except that a run that
 failed in CHECK (nothing submitted) can be fixed and submitted again
-there.
+there. To rerun, remove everything from the earlier run except
+`bamRelabel/`: FIX reuses each relabeled BAM that is complete and
+newer than its source (`reusable()` in `fixChromosomeNames.sh`).
 
 Required inputs in the project directory:
 - the BAMs, each with a `.bai`, from one of (`INPUTS=` in
@@ -87,6 +89,7 @@ matches the `__relabel` suffix, so `s_X__` does not select `s_X1`.
 ```bash
 sbatch seqCNA/PIPE.sh TARGETTED   # BINSIZE=100 (IMPACT, exome)
 sbatch seqCNA/PIPE.sh sWGS        # BINSIZE=auto
+sbatch seqCNA/PIPE.sh -g IMPACT505 TARGETTED   # one gene panel
 seqCNA/bin/checkRun.sh            # 0 ok, 1 failed, 2 running, 3 sacct failed
 ```
 
@@ -116,17 +119,27 @@ seqCNA/postProcess.sh <Assay> [Proj_XXXXX]
 
 Valid `<Assay>` values are the directory names under
 `resources/geneAnnotations/` (excluding `src`). PIPE.sh chooses the
-assay from the genome only (b37/hg19 -> Exome, mm10/GRC_m38 ->
-Mouse-Twist); other assays (IMPACT410, IMPACT505, M-IMPACT_v*) require
-running postProcess.sh directly.
+assay from the genome (b37/hg19 -> Exome, mm10/GRC_m38 ->
+Mouse-Twist) unless `-g|--gene-panel` names one (TARGETTED only; CHECK
+stops if it has no annotation for the genome). The panel's own
+annotation is used, never a filter of the Exome calls by gene name:
+IMPACT410 has old symbols (`MLL2`, `CDKN2Ap16INK4A`) that are not in
+Exome.
 
 ## Pipeline flow (PIPE.sh)
 
 PIPE.sh is the Slurm control job (`#SBATCH` header: `cmobic_cpu`,
 `--qos=priority`, 3 days, log `SLURM.CTRL/<jobid>.out`). Each stage is
-fanned out with `seqSub` (`bin/slurmTools.sh`) through `bin/runStage.sh`
-and waited on with `waitStage` = `bSync` + `bCheck` (sacct State must
-be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
+fanned out through `bin/runStage.sh` and waited on with `waitStage` =
+`bSync` + `bCheck` (sacct State must be `COMPLETED`). Job names are
+`qseqCNA_<STAGE>_<pid>`. FIX and POST are one job each per item
+(`seqSub`, through `~/bin/bsub`). COUNT and SEG are Slurm job arrays
+(`seqSubArray`, `/usr/bin/sbatch --array`): one sbatch call per
+10,000 pairs instead of one per pair, because slurmctld limits each
+user to 2 requests a second (25,000 single submissions took 3.5
+hours). Each line of `SLURM.CTRL/<STAGE>.<n>.tasks` is one task's
+command, run by `bin/runArrayTask.sh`; `jobs.tsv` has one row per
+task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
 
 0. First step, before any run record: write `samples` if absent; stop
    with exit 0 if `tumors` or `normals` is missing or empty.
@@ -139,27 +152,35 @@ be `COMPLETED`). Job names are `qseqCNA_<STAGE>_<pid>`.
 2. FIX, one job per BAM: `fixChromosomeNames.sh` writes
    `bamRelabel/<base>/<base>__relabel.bam` with `chr` stripped from
    contig names. b37 BAMs are symlinked with their index instead. Logs
-   in `SLURM.01.FIX/`.
-3. After FIX: `tumorBams`, `normalBams` from the relabeled BAMs; the
+   in `SLURM.01.FIX/`. An existing output is reused if it passes
+   `reusable()`: a symlink must point at the source BAM; a copy must
+   be newer than the source, indexed, and pass `samtools quickcheck`.
+   Otherwise it is removed and rebuilt. A new copy is written under a
+   `.partial` name and moved into place when complete.
+3. After FIX: `tumorBams`, `normalBams` from the relabeled paths of
+   this run's input BAMs (`out/pipeline_info/relabeledBams.txt`), not
+   from everything in `bamRelabel/`; the
    `GENOME=` argument from the relabeled tumor's tag; the pair list
    `out/pipeline_info/pairs.tsv` (PAIR, TUMOR_BAM, NORMAL_BAM, ODIR,
    TUMOR, NORMAL) for every tumor x normal;
    `out/pipeline_info/cmd.sh.log`. A sample in both `tumors` and
    `normals` is allowed; its self-pair is skipped, and every tumor needs
    one normal other than itself.
-4. COUNT, one job per pair: `getPairedCounts`. Class from `runClass`
-   on the BAM sizes. Logs in `SLURM.02.COUNT/`.
-5. SEG, one job per pair: `seqSegment` on the `_Counts.rda`, with
+4. COUNT, one array task per pair: `getPairedCounts`. Always SHORT
+   (0.33 min/GB). Logs in `SLURM.02.COUNT/`.
+5. SEG, one array task per pair: `seqSegment` on the `_Counts.rda`, with
    `TUMORID=<tumor>` so that it also writes the plot titled with the
    tumor ID only (`_seqSeg.redacted.png`). Logs in `SLURM.03.SEG/`.
 6. BEST (control job): `selectBestMatch out` keeps, for each tumor in
-   `pairs.tsv`, the normal with the lowest `rms.logr` (one per tumor; a
+   `pairs.tsv`, the normal with the lowest `sd.logr` (one per tumor; a
    tie goes to the first pair ID) and writes `bestMatches____out` and
-   `pairing.tsv` (TUMOR, NORMAL, PAIR, rms.logr). `pairing.tsv` names
+   `pairing.tsv` (TUMOR, NORMAL, PAIR, sd.logr). `pairing.tsv` names
    the normals: it stays in the run directory and is not delivered.
    `out/` is hard-linked to `outAll/`, then the non-best pair
    directories are deleted from `out/` (whole-line match against
-   `bestMatches____out`).
+   `bestMatches____out`). The pair directories are listed with `find`,
+   never a glob passed to `ls` (25,000 pairs exceed `ARG_MAX`); the
+   run stops unless `out/` then holds one pair directory per tumor.
 7. POST, one job: `postProcess.sh <Assay> <ProjNo>` copies the PNGs
    (pair IDs, for checking; not delivered) to `<ProjNo>/`, concatenates
    the `.seg` files into `<ProjNo>___IGV.seg` (in `find` order, not
@@ -212,7 +233,11 @@ After the pipeline:
   the first `README.txt` going up to `Proj_<no>`; there is no fallback
   to `README.md`. The email is built from `tmpldeliveryEmail_01.txt`,
   then `_02` (call tables) or `_03` (no significant calls), then `_99`,
-  with `{PROJNO}`, `{RUNDIR}` and `{VERSION}` filled in.
+  with `{PROJNO}`, `{RUNDIR}`, `{VERSION}` and `{RULE}` filled in.
+  `{RULE}` is the calling rule of the run, from `MINBINS=` in
+  `00.RUNSTATUS.txt`: "the FDR < 0.05 and abs(log2R) > 1", and for
+  IMPACT505 the size rule added to it. Keep the two texts in
+  `delivery.sh` in step with `getGeneCalls.R`.
   `DELIVERY_ZIP.md` is the email to use, by hand, when the results go
   out as a ZIP attachment. The templates and `DELIVERY_ZIP.md` are not
   wrapped: each paragraph and list item is one line, so that the email
@@ -256,9 +281,15 @@ directory) and `SNAME` (invoked name) and runs
   `~/bin`, so a change there cannot break a run.
 - `slurmTools.sh`: `bSync`, `bCheck`, `bCheckAll`, `bKill`,
   `failedJobsMessage`. ChIP-seq's file with `CHIP_` -> `SEQCNA_`; keep
-  them in step.
-- `runStage.sh`: per-job `TMPDIR`, exit trailer. `checkRun.sh`: verdict
-  from the status file, sacct and the trailers.
+  them in step, except for the array support seqCNA added:
+  `expandArrayRows` (sacct shows array tasks that have not started as
+  one row, `ID_[1-500]`; it prints one row per task), used by
+  `sacctByName`, `bCheckAll` and `checkRun.sh`; `bKill` cancels by
+  array id (`squeue %F`).
+- `runStage.sh`: per-job `TMPDIR`, exit trailer. `runArrayTask.sh`:
+  runs line `$SLURM_ARRAY_TASK_ID` of a task file through
+  `runStage.sh`. `checkRun.sh`: verdict from the status file, sacct
+  and the trailers.
 
 ### Argument parsing
 
@@ -325,7 +356,7 @@ normal and the known sex of the sample, which we almost never have.
 mm10), by number, in both the segments and the annotation, so the
 rule does not depend on how an annotation names X (Exome `X`,
 IMPACT410/505 `23`). X is still counted and segmented: it is in
-`rms.logr` (which favors a sex-matched normal in `selectBestMatch`),
+`sd.logr` (which favors a sex-matched normal in `selectBestMatch`),
 the `X.seg.mean.*` QC values, the IGV `.seg` (renamed to X by
 `fixXChrom.R`) and the plots. Do not add X to the gene calls.
 
@@ -367,15 +398,38 @@ tree is dirty).
 ### Calling parameters
 
 - seqSegment.R: `MINBINCOUNT=35`, `undo.SD=2`, cluster merge threshold
-  0.04 (`include/clusterSegs.R`, adapted from FACETS). The cluster with
-  the smallest `abs(logR)/sqrt(nProbes)` is set to logR 0. `SEED=42`:
+  0.04 (`include/clusterSegs.R`, adapted from FACETS). The baseline
+  (logR 0) is the median of the autosomal bins (`centerOnBinMedian`),
+  applied after clustering. The segment p-value still uses the cluster
+  with the smallest `abs(logR)/sqrt(nProbes)`. `SEED=42`:
   `set.seed()` before `seqsegment()`, because DNAcopy's p-values are
   by permutation; unseeded, a rerun on the same counts can move
   breakpoints and change gene calls. The seed is in the `.out` file.
-- getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`.
+- Bin list: a `TARGETTED` assay with
+  `resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz` (chrom, pos of
+  the 100 bp autosomal bins to keep) is segmented on those bins only;
+  `PIPE.sh` passes `BINLIST=` to `seqSegment`, which filters
+  `counts$bb` before `seqsegment()`. X is never filtered. Only
+  IMPACT505/b37 has one (`-g IMPACT505`); no list means no filter, so
+  other assays and sWGS do not change. `docs/dev/BIN_LISTS.md`.
+- Bin size: `PIPE.sh` sets `BINSIZE=500` for IMPACT505 when its bin
+  list is in use (the block after the `BINLIST` block in CHECK);
+  `TARGETTED` is otherwise 100 and `sWGS` `auto`. `seqsegment()` sums
+  the 100 bp bins per window, then applies `MINBINCOUNT` to the sum.
+- getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`
+  (`MINBINS=0`, the default). With `MINBINS=n`: the same and
+  `num.bins100 >= n`. The FDR test applies to every assay: without it
+  IMPACT505 gene calls lost precision against DMP (0.65 against 0.75;
+  `../endToEndScore_report.md`). `PIPE.sh` sets `MINBINS=10` for
+  IMPACT505 with its bin list and passes it as the third argument of
+  `postProcess.sh`. `num.bins100` (usable 100 bp bins in each segment)
+  is saved by seqSegment in the `_seqSeg.rda` as
+  `out$param$num.bins100`, one value per row of the `.seg`;
+  getGeneCalls reads it only when `MINBINS > 0`. Do not add columns
+  to the `.seg` or to the call tables: their formats are fixed.
   When a gene overlaps several segments, the lowest `seg.mean` is used,
   so deletions take priority over amplifications. For the Exome assay
-  the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
+  on b37 the canonical isoforms come from `resources/vcf2maf/v1.6.12/`.
   Autosomes only (see chrX above).
 - `docs/methods.md` states these values; update it if they change.
   `docs/output.md` describes every deliverable, its columns, the plot
