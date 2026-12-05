@@ -18,7 +18,8 @@
 #   /usr/bin/sbatch --array=1-$N -o LOGDIR/%A_%a.out \
 #       seqCNA/resources/binLists/src/countNormals_job.sh BAM_LIST OUTDIR
 #
-# Temp files stay off the node's /tmp.
+# Temp files stay off the node's /tmp, in a directory of the task that
+# is removed when the task ends, as in bin/runStage.sh.
 #
 
 set -eu
@@ -30,6 +31,7 @@ fi
 
 export TMPDIR=/localscratch/$USER/seqCNA_binList/${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}
 mkdir -p $TMPDIR
+trap 'rm -rf "$TMPDIR"' EXIT
 
 SDIR=${SEQCNA_SDIR:-$SLURM_SUBMIT_DIR/seqCNA}
 BAM=$(sed -n "${SLURM_ARRAY_TASK_ID}p" $1 | sed 's/[\t,].*$//')
