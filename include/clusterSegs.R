@@ -64,8 +64,9 @@ clustersegs <- function(out,threshold=0.08) {
 # autosomal bins. clustersegs leaves the zero at the cluster with the
 # smallest abs(level)/sqrt(bins); when the largest cluster is not the
 # one nearest 0 that zero sits off the bulk of the genome and every
-# segment and gene call is shifted with it. The bin median does not
-# depend on the segmentation.
+# segment and gene call is shifted with it. The bin median depends on
+# the segmentation only through clustersegs, which moves each bin by
+# the level of its cluster minus the mean of its segment.
 #
 # autoBins: logical, one per row of out$data, TRUE for autosomal bins.
 # The shift is kept in out$cluster$baselineShift.
@@ -73,7 +74,11 @@ clustersegs <- function(out,threshold=0.08) {
 
 centerOnBinMedian <- function(out,autoBins) {
 
-    shift=median(out$data[autoBins & is.finite(out$data[,3]),3])
+    useBins=autoBins & is.finite(out$data[,3])
+    if(!any(useBins)) {
+        stop("centerOnBinMedian: no autosomal bin with a finite log2 ratio; cannot set the baseline")
+    }
+    shift=median(out$data[useBins,3])
 
     out$data[,3]=out$data[,3]-shift
     out$output$seg.mean=out$output$seg.mean-shift

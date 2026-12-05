@@ -2,7 +2,7 @@
 # getPairedCounts.R
 #
 
-VERSION="6.0.0"
+VERSION="7.2.0"
 
 SNAME=Sys.getenv("SNAME")
 SDIR=Sys.getenv("SDIR")
@@ -35,7 +35,7 @@ if(is.null(args)) {
 
 }
 
-if(args$ODIR!="." & !dir.exists(args$ODIR)) {
+if(args$ODIR!="." && !dir.exists(args$ODIR)) {
     dir.create(args$ODIR,recursive=T)
 }
 
@@ -105,7 +105,7 @@ if(binList!="") {
     }
 
     numBins100.all=nrow(bb)
-    bb=bb[listed | bb$chrom>=XChr,]
+    bb=bb[listed | as.numeric(bb$chrom)>=XChr,]
     cat("# binList =",binList,"\n")
     cat("# binList: ",binList.found," of ",binList.listed," listed bins are in the counts; ",
         nrow(bb)," of ",numBins100.all," 100 bp bins kept (X included)\n",sep="")
@@ -243,6 +243,21 @@ numSegments=nrow(out$output)
 # out$output, and read from there by getGeneCalls MINBINS=. It is not
 # written to the .seg file, whose columns do not change.
 #
+# A row of out$data is matched to its window by
+# floor(maploc*1e6/binSize). That holds because seqsegment() puts each
+# window at its center, binSize*(k+0.5)/1e6 Mb for window k; if it ever
+# put it at the start or the end, rounding could match the next or the
+# previous window. Stop if any row is not at a window center. A window
+# whose normal count is above MINBINCOUNT only as a sum has no usable
+# 100 bp bin and counts 0; the log gives the number of such windows.
+#
+
+winPos=out$data$maploc*1e6/binSize
+if(any(abs(winPos-floor(winPos)-0.5)>1e-6)) {
+    cat("\n\n\tFATAL ERROR num.bins100: the rows of out$data are not at the centers",
+        " of the ",binSize," bp windows\n\n",sep="")
+    quit(status=1)
+}
 
 winKey=function(chrom,pos) {as.numeric(chrom)*1e9+floor(as.numeric(pos)/binSize)}
 usableWin=winKey(bb$chrom[bb$normal>args$MINBINCOUNT],bb$pos[bb$normal>args$MINBINCOUNT])
@@ -250,6 +265,8 @@ usableWins=sort(unique(usableWin))
 usablePerWin=tabulate(match(usableWin,usableWins),nbins=length(usableWins))
 dataBins100=usablePerWin[match(winKey(out$data$chrom,out$data$maploc*1e6),usableWins)]
 dataBins100[is.na(dataBins100)]=0
+cat("# num.bins100: ",sum(dataBins100==0)," of ",length(dataBins100),
+    " windows have no usable 100 bp bin\n",sep="")
 num.bins100=integer(numSegments)
 for(ii in seq(numSegments)) {
     num.bins100[ii]=sum(dataBins100[out$segRows[ii,1]:out$segRows[ii,2]])

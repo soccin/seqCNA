@@ -104,3 +104,12 @@ several hundred the list is stable. Human b37 only (contigs named
 The IMPACT505 list is reproduced exactly by these two steps from the
 1,500 normals and
 `resources/targets/IMPACT505/b37/IMPACT505_b37_targets.bed`.
+
+That file has no header and five columns: chromosome, start, end,
+strand and name, the column order of a Picard interval list, not of a
+BED file; most targets have end - start = 151. Its source does not
+say whether start is 0-based (BED) or 1-based (interval list).
+`buildBinList.R` uses start and end as given, as closed positions on
+the scale of `pos`, and the list was built that way. Read as 0-based
+(start + 1), 4 of the 32,586 listed bins would no longer be on
+target. Use the file as it is to rebuild the list.

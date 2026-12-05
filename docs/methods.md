@@ -40,13 +40,14 @@ the GC content of the bin.
 For targeted sequencing (exome, IMPACT) the 100 bp bins are segmented
 as they are, except for IMPACT505 on GRCh37/b37: there the counts of
 the 100 bp bins of the bin list (below) are summed in windows of 500
-bp along the genome, and the windows are segmented. A window holds
-one to five listed bins. For shallow whole-genome sequencing they are merged into
-larger bins, with the size chosen for each pair so that a bin at the
-lower quartile of the normal counts holds about 100 normal fragments:
-the normal counts are summed in 50 kb bins (500 kb if the lower
-quartile is below 1), and the bin size is 100 x 50 kb divided by
-their lower quartile, rounded down to a multiple of 100 bp.
+bp along the genome, and the windows are segmented. On the autosomes
+a window holds one to five listed bins. For shallow whole-genome
+sequencing the 100 bp bins are merged into larger bins, with the size
+chosen for each pair so that a bin at the lower quartile of the normal
+counts holds about 100 normal fragments: the normal counts are summed
+in 50 kb bins (in 500 kb bins if the lower quartile of these sums is
+below 1), and the bin size is 100 times that size divided by the lower
+quartile of the sums, rounded down to a multiple of 100 bp.
 
 ### Bin list (IMPACT505)
 
@@ -56,8 +57,10 @@ removed after the GC correction and before segmentation. A bin is on
 the list if it overlaps a capture target extended by 100 bp on each
 side, has more than 35 fragments in at least 92% of 1,499 IMPACT505
 normal samples, and is not among the 5% of these bins whose coverage
-varies most between the normals (standard deviation of the log2 of
-the count divided by the median count of the normal). Chromosome X is
+varies most between the normals. The variation of a bin is the
+standard deviation, over the normals in which it has more than 35
+fragments, of the log2 of its count divided by the median count of
+the bins of that normal with more than 35 fragments. Chromosome X is
 not filtered. The list removes bins outside the targets and bins
 whose coverage differs between normals for reasons other than copy
 number, which give false segments. No other assay has a bin list.
@@ -95,7 +98,9 @@ with their segment.
 The baseline, the log2 ratio that is set to 0, is the median of the
 log2 ratios of the autosomal bins after clustering. All bins and
 segment levels, chromosome X included, are shifted by that amount. The
-median does not depend on the segmentation.
+median depends on the segmentation only through the clustering, which
+moves each bin by the difference between the level of its cluster and
+that of its segment.
 
 seqCNA does not estimate purity or ploidy. The log2 ratios are
 relative to the baseline and are not converted to numbers of copies;
@@ -117,12 +122,12 @@ deviation does not depend on the baseline.
 As in [Cheng 2015], the mean and standard deviation of the bin log2
 ratios in one cluster are computed: the cluster that had the smallest
 abs(level)/sqrt(number of bins) before the baseline was set, a level
-near 0 with many bins (the "diploid" cluster in the code). For each segment a
-two-sided normal test compares its level with that mean, using the
-standard deviation of the bins (not divided by the number of bins of
-the segment) as the scale, so the p-value does not depend on the
-length of the segment. The p-values of all the segments of a tumor,
-chromosome X included, are adjusted for multiple testing by the
+near 0 with many bins (the "diploid" cluster in the code). For each
+segment a two-sided normal test compares its level with that mean,
+using the standard deviation of the bins (not divided by the number of
+bins of the segment) as the scale, so the p-value does not depend on
+the length of the segment. The p-values of all the segments of a
+tumor, chromosome X included, are adjusted for multiple testing by the
 Benjamini-Hochberg false discovery rate (FDR) [Benjamini 1995].
 
 ### Gene-level calls
@@ -166,12 +171,18 @@ plotted.
 
 ### Software
 
-seqCNA 6.0.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
-pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. DNAcopy
-1.75.5 fixed the weights used in weighted segmentation (earlier
-releases segmented every chromosome after the first with the weights
-of the first chromosome), so the results differ from those of seqCNA
-5.x, which ran with an earlier DNAcopy.
+seqCNA 7.2.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
+pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. The
+results differ from those of seqCNA 6.x: the baseline is the median
+of the autosomal bins (it was the level of one segment cluster), the
+normal is chosen by the standard deviation of the bin log2 ratios (it
+was the root mean square, which depends on the baseline), and
+IMPACT505 on GRCh37/b37 is segmented on its bin list in 500 bp
+windows, with the size rule for gene calls. DNAcopy 1.75.5 fixed the
+weights used in weighted segmentation (earlier releases segmented
+every chromosome after the first with the weights of the first
+chromosome), so the results also differ from those of seqCNA 5.x,
+which ran with an earlier DNAcopy.
 
 
 ## References
