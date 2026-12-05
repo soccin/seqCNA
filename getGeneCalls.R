@@ -97,9 +97,9 @@ getSegFileFromOutDir <- function(odir) {
 
 #
 # Calling rule. MINBINS=0 (default): FDR < QCUT and |seg.mean| >
-# LOGR_CUT. MINBINS=n, n > 0: |seg.mean| > LOGR_CUT and at least n
-# usable 100 bp bins in the segment; no FDR test. PIPE.sh sets MINBINS
-# for IMPACT505 with its bin list.
+# LOGR_CUT. MINBINS=n, n > 0: the same, and at least n usable 100 bp
+# bins in the segment. PIPE.sh sets MINBINS for IMPACT505 with its bin
+# list.
 #
 # The number of usable 100 bp bins of each segment is not in the .seg
 # file: seqSegment saves it in the _seqSeg.rda next to it
@@ -167,7 +167,7 @@ LOGR_CUT=1
 
 if(MINBINS>0) {
     ffCalled <- as_tibble(ff) %>%
-        filter(abs(seg.mean)>LOGR_CUT & num.bins100>=MINBINS) %>%
+        filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT & num.bins100>=MINBINS) %>%
         select(-num.bins100)
 } else {
     ffCalled <- as_tibble(ff) %>%

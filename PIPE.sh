@@ -921,12 +921,11 @@ fi
 echo BINSIZE=$BINSIZE
 
 #
-# Calling rule. IMPACT505 with its bin list: a segment is called by its
-# level (|seg.mean| > 1) and its size, at least 10 usable 100 bp bins
-# (num.bins100 in the _seqSeg.rda), with no FDR test (getGeneCalls
+# Calling rule. Every assay: FDR < 0.05 and |seg.mean| > 1. IMPACT505
+# with its bin list: the segment must also have at least 10 usable
+# 100 bp bins (num.bins100 in the _seqSeg.rda; getGeneCalls
 # MINBINS=10).
-# MINBINS empty: the default rule, FDR < 0.05 and |seg.mean| > 1, for
-# every other assay and sWGS.
+# MINBINS empty: no size rule, for every other assay and sWGS.
 #
 MINBINS=""
 if [ -n "$BINLIST" ] && [ "$ASSAY" == "IMPACT505" ]; then

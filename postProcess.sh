@@ -45,8 +45,8 @@ echo projectName=$projectName
 echo
 
 #
-# MinBins: the calling rule of getGeneCalls (MINBINS=). Not given: the
-# default rule, FDR < 0.05 and |seg.mean| > 1.
+# MinBins: the size rule of getGeneCalls (MINBINS=), added to the
+# default rule, FDR < 0.05 and |seg.mean| > 1. Not given: no size rule.
 #
 minBins=${3:-}
 

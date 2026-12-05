@@ -43,16 +43,20 @@ project adheres to
   false segments, losses most of all, for a small loss of recall.
   Other `TARGETTED` assays stay at 100 and `sWGS` at `auto`.
 - Calling rule for IMPACT505 on b37 (`-g IMPACT505`): a gene is
-  called if its segment has `|seg.mean| > 1` and at least 10 usable
-  100 bp bins; the FDR test is not applied. New `getGeneCalls`
-  argument `MINBINS=` (default 0, the FDR rule), set to 10 by
+  called if its segment has FDR < 0.05, `|seg.mean| > 1` and at least
+  10 usable 100 bp bins. The size rule is added to the FDR and level
+  rule; a version without the FDR test was tried on 1,477 tumors and
+  gave too many gene calls that the clinical pipeline does not make
+  (gene-level precision 0.65 against 0.75 with the test). New
+  `getGeneCalls` argument `MINBINS=` (default 0, no size rule), set
+  to 10 by
   `PIPE.sh` through a third argument of `postProcess.sh`, and recorded
   as `MINBINS=` in `00.RUNSTATUS.txt` and `cmd.sh.log`. `seqSegment`
   saves the usable 100 bp bins (normal count above `MINBINCOUNT`) of
   each segment in the `_seqSeg.rda` (`out$param$num.bins100`), where
   `getGeneCalls` reads them. The `.seg` files and the call tables
   keep their columns. The delivery email says which rule was used.
-  Every other assay, and `sWGS`, keeps the FDR rule.
+  Every other assay, and `sWGS`, has no size rule.
 
 ### Changed
 - COUNT and SEG are submitted as Slurm job arrays (`seqSubArray`,

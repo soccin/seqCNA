@@ -382,11 +382,11 @@ sedValue() {
 # The calling rule of the run, for {RULE}: MINBINS= in the status file
 # (set by PIPE.sh for IMPACT505 with its bin list; getGeneCalls
 # MINBINS=). Empty or absent, as in runs of other assays and of older
-# versions: the FDR rule.
+# versions: the FDR and level rule alone.
 #
 MINBINS=$(getKey MINBINS)
 if [ -n "$MINBINS" ]; then
-    RULE="abs(log2R) > 1 and the segment has at least $MINBINS usable 100 bp bins; for this panel the FDR is reported but not used"
+    RULE="the FDR < 0.05, abs(log2R) > 1 and the segment has at least $MINBINS usable 100 bp bins"
 else
     RULE="the FDR < 0.05 and abs(log2R) > 1"
 fi
