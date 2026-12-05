@@ -7,7 +7,44 @@ The format is based on
 project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.2.0] - 2026-12-05
+
+A new baseline and choice of the normal for every assay, and a new
+segmentation and calling path for the IMPACT505 panel on b37
+(`-g IMPACT505`). 7.0.0 (branch `rel/v7.0.0`) was not released; its
+gene-call rules are not in 7.2.0.
+
+The IMPACT505 path was run through `PIPE.sh` on 1,500 tumors x 25
+normals (run `redo-2612-13-gaf1e653`) and scored against the clinical
+MSK-IMPACT gene calls of the 1,477 tumors that have them, on the 485
+autosomal genes of the IMPACT505 annotation. With the 7.2.0 rule
+(FDR < 0.05, `|seg.mean| > 1`, at least 10 usable 100 bp bins) gene
+calls have precision 0.750, recall 0.682 and F1 0.714. The same code
+without the bin list, the 500 bp windows and the size rule gave F1
+0.682 (precision 0.843, recall 0.572); the bin list path without the
+FDR test gave F1 0.676 (precision 0.650, recall 0.705). Report:
+`../endToEndScore_report.md`.
+
+### Breaking
+- The baseline, log2 ratio 0, is the median of the log2 ratios of the
+  autosomal bins after clustering (`centerOnBinMedian` in
+  `include/clusterSegs.R`, called by `seqSegment.R`). It was the level
+  of one segment cluster. Every log2 ratio in the `.seg`, the plots and
+  the call tables can move, and with them the gene calls. The segment
+  p-value is unchanged: it still compares each segment with the
+  cluster that had the smallest `abs(level)/sqrt(nBins)`. The `.out`
+  file gains `baseline` and `baseline.shift`.
+- The normal of each tumor is the one with the lowest `sd.logr`, the
+  standard deviation of all bin log2 ratios (chromosome X included),
+  computed in `seqSegment.R`. It was `rms.logr`, which depends on the
+  baseline. `pairing.tsv` has `sd.logr` in place of `rms.logr`, and the
+  plot labels show `sd.logr` in place of `sum.logr.sq`.
+  `selectBestMatch` stops if a `.out` file has no `sd.logr`: rerun SEG
+  for results of an older version.
+- IMPACT505 on b37 (`-g IMPACT505`) is segmented on a bin list in
+  500 bp windows and called with a size rule (Added), so its segments,
+  choice of normal and gene calls differ from those of a 6.0.0 run on
+  the same BAMs.
 
 ### Added
 - `PIPE.sh` takes the BAMs as arguments (`PIPE.sh <ASSAY> *.bam`) or
@@ -125,6 +162,16 @@ project adheres to
   human isoform lists. They are now used for b37 only.
 - The `README.txt` written when no gene is called names the gene panel:
   there can be significant changes outside its genes.
+
+### Not tested
+- The IMPACT505 rule with the FDR test has not run through `PIPE.sh`.
+  It was checked by running `getGeneCalls MINBINS=10` on the best
+  pairs of run `redo-2612-13-gaf1e653`, which went through `PIPE.sh`
+  with the rule without the FDR test (`00.ISSUES.md` #17).
+- `delivery.sh` on a run with `MINBINS=` (the IMPACT505 `{RULE}`
+  text) has not been run (#17).
+- sWGS and the mouse path have still not been run on IRIS, now also
+  with the new baseline and choice of the normal (#2).
 
 ## [6.0.0] - 2026-10-21
 
