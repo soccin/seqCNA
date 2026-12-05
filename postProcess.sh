@@ -49,6 +49,13 @@ echo
 # default rule, FDR < 0.05 and |seg.mean| > 1. Not given: no size rule.
 #
 minBins=${3:-}
+if [ -n "$minBins" ] && [[ ! "$minBins" =~ ^[0-9]+$ ]]; then
+    echo "usage: postProcess.sh AssayName [ProjectName [MinBins]]"
+    echo ""
+    echo "MinBins [$minBins] must be a whole number, 0 or more"
+    echo
+    exit 1
+fi
 
 assay=$1
 if [ ! -e "$SDIR/resources/geneAnnotations/$assay" ]; then

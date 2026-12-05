@@ -30,7 +30,7 @@ args=list(
     ASSAY=NULL,
     INPUTS=NULL,
     ODIR=".",
-    MINBINS=0L
+    MINBINS="0"
     )
 
 cat("###############################################################\n")
@@ -49,7 +49,7 @@ if(is.null(args)) {
 #############################################################################
 library(data.table)
 
-if(args$ODIR!="." & !dir.exists(args$ODIR)) {
+if(args$ODIR!="." && !dir.exists(args$ODIR)) {
     dir.create(args$ODIR,recursive=T)
 }
 
@@ -108,8 +108,18 @@ getSegFileFromOutDir <- function(odir) {
 # again before the tables are written, so the tables have the same
 # columns under both rules.
 #
+# MINBINS defaults to a string so that parseArgs keeps the value as
+# given: with an integer default it would apply as.integer, which
+# reads 1.5 as 1 and abc as NA.
+#
 
 MINBINS=args$MINBINS
+if(!str_detect(MINBINS,"^[0-9]+$")) {
+    cat("\n\n    FATAL ERROR: getGeneCalls: MINBINS [",MINBINS,
+        "] must be a whole number, 0 or more\n\n",sep="")
+    quit(status=1)
+}
+MINBINS=as.integer(MINBINS)
 
 readSegs <- function(odir) {
     seg=fread(getSegFileFromOutDir(odir))
@@ -204,7 +214,7 @@ robustMin <- function(xx) {
 # /opt/common on the LSF clusters). They are human transcripts, so they
 # do not apply to Exome on mm10.
 #
-if(args$ASSAY %in% c("Exome") & genome=="b37") {
+if(args$ASSAY %in% c("Exome") && genome=="b37") {
     isoDir=file.path(SDIR,"resources/vcf2maf/v1.6.12")
     iso1=read_tsv(file.path(isoDir,"isoform_overrides_uniprot"),show_col_types=FALSE)
     iso2=read_tsv(file.path(isoDir,"isoform_overrides_at_mskcc"),show_col_types=FALSE)
