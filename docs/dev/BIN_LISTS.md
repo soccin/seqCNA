@@ -56,54 +56,178 @@ outside the repo.
 
 ## Building a list
 
-The code is in `resources/binLists/src/`. It needs the target BED of
-the assay and the BAMs of a set of normals of that assay, sequenced
-and processed as the tumors are. Use hundreds of normals: with 25,
-two disjoint sets agree on only part of the variable bins; with
-several hundred the list is stable. Human b37 only (contigs named
-1..22); the BAMs of a seqCNA run under `bamRelabel/` qualify.
+The code is in `resources/binLists/src/`; the header of each script
+gives its arguments. A list is built from the target BED of the assay
+and the BAMs of a set of normals of that assay, sequenced and
+processed as the tumors are. Use hundreds of normals: with 25, two
+disjoint sets agree on only part of the variable bins; with several
+hundred the list is stable. Human b37 only (see "A list for another
+assay").
 
-1. **Count each normal.** `countNormal.R BAM OUT_RDS` counts one BAM
-   in the 100 bp bins, autosomes only, with the seqDNAcopy functions
-   `getPairedCounts` uses, and keeps the bins with 10 or more
-   fragments. `countNormals_job.sh BAM_LIST OUTDIR` is the Slurm array
-   for a list of BAMs, one path per line (12 GB, about 10 minutes
-   each):
+### When to build a list again
 
-   ```bash
-   N=$(wc -l <normalBams.txt)
-   /usr/bin/sbatch --array=1-$N -o SLM/%A_%a.out \
-       seqCNA/resources/binLists/src/countNormals_job.sh \
-       normalBams.txt normalCounts
-   ```
+Build it again when one of these changes:
 
-2. **Build the list.** `buildBinList.R COUNTS_DIR TARGETS_BED
-   OUT_TSV_GZ` applies the three rules (48 GB for 1,500 normals;
-   submit it, do not run it on a login node):
+- the normals: more or newer normals of the assay;
+- the target BED of the assay;
+- `MINBINCOUNT` of `seqSegment` (35), which rule 2 uses;
+- the counts: `seqDNAcopy` or `Rsamtools` (`Rlib.lock.tsv`), if a
+  version scan changes the counts of the same BAM.
 
-   ```bash
-   seqCNA/bin/rscript.sh seqCNA/resources/binLists/src/buildBinList.R \
-       normalCounts targets.bed keepBins.tsv.gz
-   ```
+### Before you start
 
-   The defaults are the IMPACT505 values and can be changed with
-   `MINBINCOUNT=35 SHARE=0.92 VARIABLE=0.05 PAD=100` after the three
-   paths. `MINBINCOUNT` must be the value `seqSegment` uses. Normals
-   with fewer than half the median number of usable bins are dropped
-   first. It also writes `keepBins.bins.tsv.gz`, one row per bin with
-   the share of normals in which it is usable, its SD and the three
-   flags, for checking; that file is not used by the pipeline.
+- Work in a directory that holds the checkout as `seqCNA/`, with
+  `module load R/4.5.1_nds` and `Rlib/` built (`seqCNA/00.SETUP.sh`).
+  The jobs inherit the environment. `countNormals_job.sh` finds the
+  code at `$SLURM_SUBMIT_DIR/seqCNA`, or at `$SEQCNA_SDIR` if it is
+  set.
+- Keep the counts on shared storage (`/scratch` or `/data1`), not on
+  `/localscratch`: each task writes them on its own node, and step 2
+  reads them all. The counts of 1,500 normals take 0.5 GB.
+- Each BAM needs its index (`.bai`): it is read one chromosome at a
+  time. Its contigs must be named 1..22: b37 BAMs as they are, hg19
+  BAMs (`chr1`) relabeled, as a seqCNA run writes them to
+  `bamRelabel/<base>/<base>__relabel.bam`. `countNormal.R` exits 2
+  on other names.
+- The BAM list has one BAM per line and no header, blank lines or
+  comments: line n is array task n, and the array size is the number
+  of lines. Anything after a tab or comma is ignored, so a
+  `PIPE.sh -i` input file can be used once its comments, blank lines
+  and tumor lines are removed.
+- The target BED has no header and the chromosome, start and end in
+  its first three columns; rows on contigs other than 1..22 are
+  ignored. Remove the `@` header lines of a Picard interval list. With
+  `chr1` names every row is ignored: the log shows
+  `autosomal targets: 0`, and the list has no bins (`seqSegment` stops
+  on it).
 
-3. **Install and check.** Copy the list to
-   `resources/binLists/<ASSAY>/<genome>/keepBins.tsv.gz`. `PIPE.sh`
-   then uses it for every `TARGETTED` run of that assay
-   (`-g <ASSAY>`), so rerun a reference project and compare with the
-   run before the list, and record the change in `CHANGELOG.md` and
-   `docs/methods.md`, which describes the IMPACT505 list only.
+### 1. Count each normal
 
-The IMPACT505 list is reproduced exactly by these two steps from the
-1,500 normals and
-`resources/targets/IMPACT505/b37/IMPACT505_b37_targets.bed`.
+`countNormal.R BAM OUT_RDS` counts one BAM in the 100 bp bins,
+autosomes only, with the seqDNAcopy functions `getPairedCounts` uses,
+and keeps the bins with 10 or more fragments.
+`countNormals_job.sh BAM_LIST OUTDIR` runs it as a Slurm array: task
+n counts line n of the list and writes `OUTDIR/<n>.rds`.
+
+```bash
+N=$(wc -l <normalBams.txt)
+/usr/bin/sbatch --array=1-$N -o SLM/%A_%a.out \
+    seqCNA/resources/binLists/src/countNormals_job.sh \
+    normalBams.txt normalCounts
+```
+
+The job asks for 12 GB and 1.5 hours per task. On the 1,500 IMPACT505
+normals a task took 64 s and 4.1 GB on average, at most 109 s and
+7.1 GB.
+
+Use a new, empty `OUTDIR` for each list. Step 2 reads every `.rds` in
+it and does not read the BAM list: a file left from an earlier build
+counts as a normal, and a failed task is a normal left out. Before
+step 2, check that every task completed and that there is one file
+per BAM:
+
+```bash
+sacct -j <arrayid> -X -n -o State | sort | uniq -c   # all COMPLETED
+ls normalCounts | wc -l                              # $N
+```
+
+### 2. Build the list
+
+`buildBinList.R COUNTS_DIR TARGETS_BED OUT_TSV_GZ` applies the three
+rules. Submit it; do not run it on a login or interactive node. On
+the 1,500 IMPACT505 normals it took 3 minutes and at most 19 GB;
+memory grows with the number of normals. The `TMPDIR` lines keep R's
+temporary files off the node's `/tmp`, as in `countNormals_job.sh`:
+
+```bash
+/usr/bin/sbatch -J seqCNA_buildBinList -p cpushort,cmobic_short \
+    -t 01:00:00 -c 1 --mem=48G -o SLM/buildBinList.%j.out --wrap '
+export TMPDIR=/localscratch/$USER/seqCNA_binList/$SLURM_JOB_ID
+mkdir -p $TMPDIR
+trap "rm -rf $TMPDIR" EXIT
+seqCNA/bin/rscript.sh seqCNA/resources/binLists/src/buildBinList.R \
+    normalCounts targets.bed keepBins.tsv.gz'
+```
+
+The defaults are the IMPACT505 values and can be changed with
+`MINBINCOUNT=35 SHARE=0.92 VARIABLE=0.05 PAD=100` after the three
+paths. `MINBINCOUNT` must be the value `seqSegment` uses. Normals
+with fewer than half the median number of usable bins are dropped
+first. It also writes `keepBins.bins.tsv.gz`, one row per bin with
+the share of normals in which it is usable, its SD and the three
+flags, for checking; that file is not used by the pipeline.
+
+The log gives the number of normals and of bins at each rule. The
+log of the IMPACT505 list:
+
+```text
+MINBINCOUNT 35  SHARE 0.92  VARIABLE 0.05  PAD 100
+normals: 1500
+normals dropped for low coverage: 1
+bins above MINBINCOUNT in at least one normal: 84603
+autosomal targets: 8943
+usable: 38930  of them on target: 33719  variable: 1947  kept: 32586
+```
+
+`normals:` must be the number of BAMs, and `autosomal targets:` the
+number of targets on 1..22 in the BED.
+
+### 3. Compare with the list it replaces
+
+```bash
+OLD=seqCNA/resources/binLists/IMPACT505/b37/keepBins.tsv.gz
+NEW=keepBins.tsv.gz
+cmp <(zcat $OLD) <(zcat $NEW) && echo identical
+comm -23 <(zcat $OLD | sort) <(zcat $NEW | sort) | wc -l   # removed
+comm -13 <(zcat $OLD | sort) <(zcat $NEW | sort) | wc -l   # added
+```
+
+Compare the uncompressed tables, as here, not the `.gz` files. The
+same normals, BED and parameters give an identical table.
+`keepBins.bins.tsv.gz` shows which rule removed a bin.
+
+### 4. Install the list
+
+- Copy it to `resources/binLists/<ASSAY>/b37/keepBins.tsv.gz` and
+  commit it before a run uses it: a run records the commit of the
+  checkout (`VERSION=` in `00.RUNSTATUS.txt`, from
+  `git describe --dirty`), not the content of the list. `PIPE.sh`
+  uses the list for every `TARGETTED` run of that assay.
+- A new list changes the segments, the choice of the normal and the
+  gene calls of the assay. COUNT is not affected (the `_Counts.rda`
+  holds all bins); SEG and the steps after it are. Rerun a reference
+  project and compare it with its run on the old list.
+- Record the change in `CHANGELOG.md`. Update the numbers in this
+  file and in `docs/methods.md` (bins, normals), render with
+  `docs/MAKE_DOCS.sh` and commit the `.pdf` and `.html`. The change
+  goes out in a release (`VERSION.md`).
+
+### A list for another assay
+
+- Put the target BED in `resources/targets/<ASSAY>/b37/`, as for
+  IMPACT505.
+- A run selects the assay with `-g <ASSAY>`, which needs
+  `resources/geneAnnotations/<ASSAY>/b37/gene_annotations.txt.gz`:
+  CHECK stops without it. A list for `Exome` would also apply to
+  every `TARGETTED` run on b37 without `-g`, which uses Exome.
+- `PIPE.sh` sets `BINSIZE=500` and `MINBINS=10` for IMPACT505 only
+  (`00.ISSUES.md` #22). Another assay with a list is segmented at
+  `BINSIZE=100` with no size rule unless `PIPE.sh` is changed. These
+  values, and the defaults of `buildBinList.R`, were chosen for
+  IMPACT505 against the DMP calls; test them on the new assay.
+- `docs/methods.md`, `README.md` and `CLAUDE.md` say that only
+  IMPACT505 has a list, and `docs/output.md` describes the IMPACT505
+  plot; update them.
+- Human b37 only. `countNormal.R` counts with `gbuild="hg19"` and
+  stops unless the contigs are 1..22, and `buildBinList.R` keeps the
+  BED contigs 1..22 only. A mouse list needs changes to both.
+
+### The IMPACT505 list
+
+It was built from the BAMs of 1,500 IMPACT505 normals of the
+MSK-IMPACT clinical pipeline (DMP) and
+`resources/targets/IMPACT505/b37/IMPACT505_b37_targets.bed`, with the
+defaults. Steps 1 and 2 reproduce it exactly.
 
 That file has no header and five columns: chromosome, start, end,
 strand and name, the column order of a Picard interval list, not of a
