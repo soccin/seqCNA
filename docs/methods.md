@@ -41,12 +41,13 @@ For targeted sequencing (exome, IMPACT) the 100 bp bins are segmented
 as they are, except for IMPACT505 on GRCh37/b37: there the counts of
 the 100 bp bins of the bin list (below) are summed in windows of 500
 bp along the genome, and the windows are segmented. A window holds
-one to five listed bins. For shallow whole-genome sequencing they are merged into
-larger bins, with the size chosen for each pair so that a bin at the
-lower quartile of the normal counts holds about 100 normal fragments:
-the normal counts are summed in 50 kb bins (500 kb if the lower
-quartile is below 1), and the bin size is 100 x 50 kb divided by
-their lower quartile, rounded down to a multiple of 100 bp.
+one to five listed bins. For shallow whole-genome sequencing the 100
+bp bins are merged into larger bins, with the size chosen for each
+pair so that a bin at the lower quartile of the normal counts holds
+about 100 normal fragments: the normal counts are summed in 50 kb bins
+(500 kb if the lower quartile is below 1), and the bin size is 100 x
+50 kb divided by their lower quartile, rounded down to a multiple of
+100 bp.
 
 ### Bin list (IMPACT505)
 
@@ -117,12 +118,12 @@ deviation does not depend on the baseline.
 As in [Cheng 2015], the mean and standard deviation of the bin log2
 ratios in one cluster are computed: the cluster that had the smallest
 abs(level)/sqrt(number of bins) before the baseline was set, a level
-near 0 with many bins (the "diploid" cluster in the code). For each segment a
-two-sided normal test compares its level with that mean, using the
-standard deviation of the bins (not divided by the number of bins of
-the segment) as the scale, so the p-value does not depend on the
-length of the segment. The p-values of all the segments of a tumor,
-chromosome X included, are adjusted for multiple testing by the
+near 0 with many bins (the "diploid" cluster in the code). For each
+segment a two-sided normal test compares its level with that mean,
+using the standard deviation of the bins (not divided by the number of
+bins of the segment) as the scale, so the p-value does not depend on
+the length of the segment. The p-values of all the segments of a
+tumor, chromosome X included, are adjusted for multiple testing by the
 Benjamini-Hochberg false discovery rate (FDR) [Benjamini 1995].
 
 ### Gene-level calls
