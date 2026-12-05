@@ -19,7 +19,9 @@ Source code: https://github.com/soccin/seqCNA
 1. **Read counting and binning.** For each tumor/normal pair, the pipeline counts
    fragments in 100 bp bins, each fragment once at its midpoint. For targeted/exome data
    (MSK-IMPACT, WES) these bins are segmented as they are; for shallow WGS they are merged
-   into larger bins, with the size chosen for each pair from the normal's coverage.
+   into larger bins, with the size chosen for each pair from the normal's coverage. For
+   IMPACT505 on b37 only the 100 bp bins of a fixed list (near the targets, well covered
+   and stable across 1,499 normals) are kept on the autosomes, summed in 500 bp windows.
 
 2. **GC normalization.** Raw bin counts are corrected for GC-content bias, which is the
    dominant technical confounder in coverage-based copy number analysis.
@@ -32,23 +34,24 @@ Source code: https://github.com/soccin/seqCNA
    identifies statistically significant breakpoints where copy number changes.
 
 5. **Clustering and baseline.** Segments at nearly the same level are merged into
-   clusters. The cluster with a level near 0 and many bins is the baseline and is set to
-   0, so positive values are gains and negative values losses relative to the tumor's
-   baseline level. Each segment gets a p-value against the bins of the baseline cluster,
+   clusters. The baseline, set to 0, is the median log2 ratio of the autosomal bins, so
+   positive values are gains and negative values losses relative to it. Each segment gets
+   a p-value against the bins of one cluster with a level near 0 and many bins,
    following the significance test of the MSK-IMPACT method [Cheng 2015], and an FDR
    over the segments of the tumor.
 
 6. **Gene-level calls.** Each gene is given the log2 ratio of one segment: of the
    segments its exons overlap, the one with the lowest log2 ratio. The gene is called if
-   that segment has FDR < 0.05 and |log2R| > 1, on the autosomes only. A call is a log2
-   ratio; it is not put into a category such as gain, amplification or deletion.
+   that segment has FDR < 0.05 and |log2R| > 1, on the autosomes only; for IMPACT505
+   the segment must also hold at least 10 usable 100 bp bins. A call is a log2 ratio; it
+   is not put into a category such as gain, amplification or deletion.
 
 ### Inputs
 
 - Tumor BAM files: hg19/b37 or mm10 (mouse support via a forked version of `seqDNAcopy`)
 - Normal BAM files: matched, unmatched or pooled. Each tumor is compared with every
   normal, and the normal whose coverage pattern is closest to the tumor's (lowest
-  `rms.logr`) is kept
+  `sd.logr`, the standard deviation of the bin log2 ratios) is kept
 
 ### Outputs
 
@@ -152,7 +155,7 @@ cannot be run.
 **Call thresholds are fixed, not data-driven**
 
 Significant gene-level calls are reported when FDR < 0.05 and |log2R| > 1 (i.e., a
-coverage ratio more than twice or less than half that of the tumor's baseline cluster).
+coverage ratio more than twice or less than half that of the tumor's baseline).
 This threshold is hard-coded and not adapted to tumor purity. As purity drops, the log2
 ratio of every change moves toward 0, so real events can fall under the fixed threshold
 and be missed. Conversely, noisy samples

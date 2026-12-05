@@ -1,8 +1,8 @@
 Package: seqCNA
 Type: Script
 Title: Copy Number Analysis of Sequencing Data
-Version: 6.0.0
-Date: 2026-10-21
+Version: 7.2.0
+Date: 2026-12-05
 Author: N. D. Socci
 Maintainer: N. D. Socci <soccin@mskcc.org>
 Description: sequence Copynumber analysis using seqDNAcopy

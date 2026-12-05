@@ -378,10 +378,24 @@ sedValue() {
     printf '%s' "${v//&/\\&}"
 }
 
+#
+# The calling rule of the run, for {RULE}: MINBINS= in the status file
+# (set by PIPE.sh for IMPACT505 with its bin list; getGeneCalls
+# MINBINS=). Empty or absent, as in runs of other assays and of older
+# versions: the FDR and level rule alone.
+#
+MINBINS=$(getKey MINBINS)
+if [ -n "$MINBINS" ]; then
+    RULE="the FDR < 0.05, abs(log2R) > 1 and the segment has at least $MINBINS usable 100 bp bins"
+else
+    RULE="the FDR < 0.05 and abs(log2R) > 1"
+fi
+
 fillTemplate() {
     sed -e "s/{PROJNO}/$(sedValue "$PROJNO")/g" \
         -e "s/{RUNDIR}/$(sedValue "$CURRDIR")/g" \
         -e "s/{VERSION}/$(sedValue "$VERSION")/g" \
+        -e "s/{RULE}/$(sedValue "$RULE")/g" \
         "$SDIR/$1"
 }
 

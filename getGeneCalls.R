@@ -16,7 +16,7 @@ convertGeneSymbolsMouseToHuman <- function(mgg) {
 
 }
 
-VERSION="6.0.0"
+VERSION="7.2.0"
 
 SNAME=Sys.getenv("SNAME")
 SDIR=Sys.getenv("SDIR")
@@ -29,7 +29,8 @@ source(file.path(SDIR,"include/globals.R"))
 args=list(
     ASSAY=NULL,
     INPUTS=NULL,
-    ODIR="."
+    ODIR=".",
+    MINBINS="0"
     )
 
 cat("###############################################################\n")
@@ -48,7 +49,7 @@ if(is.null(args)) {
 #############################################################################
 library(data.table)
 
-if(args$ODIR!="." & !dir.exists(args$ODIR)) {
+if(args$ODIR!="." && !dir.exists(args$ODIR)) {
     dir.create(args$ODIR,recursive=T)
 }
 
@@ -94,7 +95,54 @@ getSegFileFromOutDir <- function(odir) {
     segFile=dir(odir,pattern="_seqSeg.seg",full.names=T)
 }
 
-segs=rbindlist(lapply(lapply(outDirs,getSegFileFromOutDir),fread))
+#
+# Calling rule. MINBINS=0 (default): FDR < QCUT and |seg.mean| >
+# LOGR_CUT. MINBINS=n, n > 0: the same, and at least n usable 100 bp
+# bins in the segment. PIPE.sh sets MINBINS for IMPACT505 with its bin
+# list.
+#
+# The number of usable 100 bp bins of each segment is not in the .seg
+# file: seqSegment saves it in the _seqSeg.rda next to it
+# (out$param$num.bins100, one value per row of the .seg). It is read
+# only when MINBINS > 0, as the column num.bins100, and is removed
+# again before the tables are written, so the tables have the same
+# columns under both rules.
+#
+# MINBINS defaults to a string so that parseArgs keeps the value as
+# given: with an integer default it would apply as.integer, which
+# reads 1.5 as 1 and abc as NA.
+#
+
+MINBINS=args$MINBINS
+if(!str_detect(MINBINS,"^[0-9]+$")) {
+    cat("\n\n    FATAL ERROR: getGeneCalls: MINBINS [",MINBINS,
+        "] must be a whole number, 0 or more\n\n",sep="")
+    quit(status=1)
+}
+MINBINS=as.integer(MINBINS)
+
+readSegs <- function(odir) {
+    seg=fread(getSegFileFromOutDir(odir))
+    if(MINBINS>0) {
+        rdaFile=dir(odir,pattern="_seqSeg.rda",full.names=T)
+        bins100=NULL
+        if(len(rdaFile)==1) {
+            rdaEnv=new.env()
+            load(rdaFile,envir=rdaEnv)
+            bins100=rdaEnv$out$param$num.bins100
+        }
+        if(is.null(bins100) || len(bins100)!=nrow(seg)) {
+            cat("\n\n    FATAL ERROR: getGeneCalls: MINBINS needs num.bins100 in the",
+                "_seqSeg.rda of [",odir,"]; rerun seqSegment (stage SEG) with this version\n\n")
+            quit(status=1)
+        }
+        seg$num.bins100=bins100
+    }
+    seg
+}
+
+segs=rbindlist(lapply(outDirs,readSegs))
+
 segs$chrom=as.character(segs$chrom)
 segs=segs[chrom %in% autosomes]
 setkey(segs,chrom,loc.start,loc.end)
@@ -127,8 +175,16 @@ chromOrder=c(seq(1:99),"X","Y","M","MT")
 QCUT=0.05
 LOGR_CUT=1
 
-geneEvents <- as_tibble(ff) %>%
-    filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT) %>%
+if(MINBINS>0) {
+    ffCalled <- as_tibble(ff) %>%
+        filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT & num.bins100>=MINBINS) %>%
+        select(-num.bins100)
+} else {
+    ffCalled <- as_tibble(ff) %>%
+        filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT)
+}
+
+geneEvents <- ffCalled %>%
     mutate(seg.mean=round(seg.mean,3)) %>%
     spread(ID,seg.mean,fill=NA) %>%
     mutate(chrom=factor(chrom,levels=chromOrder)) %>%
@@ -136,8 +192,9 @@ geneEvents <- as_tibble(ff) %>%
 
 if(nrow(geneEvents)==0) {
     readmeFile=file.path(args$ODIR,"README.txt")
-    cat("\n    No significant copy number changes\n\n",file=readmeFile)
-    cat("\n    No significant copy number changes\n\n")
+    msg=paste0("\n    No significant copy number changes in the ",args$ASSAY," genes\n\n")
+    cat(msg,file=readmeFile)
+    cat(msg)
     quit()
 }
 
@@ -154,9 +211,10 @@ robustMin <- function(xx) {
 #
 # Canonical isoforms for Exome: the vcf2maf v1.6.12 override lists,
 # vendored in resources/vcf2maf/v1.6.12/ (they were read from
-# /opt/common on the LSF clusters).
+# /opt/common on the LSF clusters). They are human transcripts, so they
+# do not apply to Exome on mm10.
 #
-if(args$ASSAY %in% c("Exome")) {
+if(args$ASSAY %in% c("Exome") && genome=="b37") {
     isoDir=file.path(SDIR,"resources/vcf2maf/v1.6.12")
     iso1=read_tsv(file.path(isoDir,"isoform_overrides_uniprot"),show_col_types=FALSE)
     iso2=read_tsv(file.path(isoDir,"isoform_overrides_at_mskcc"),show_col_types=FALSE)
@@ -182,9 +240,8 @@ if(args$ASSAY=="M-IMPACT_v2") {
 
 write_csv(geneCalls,file.path(args$ODIR,paste0("GeneMatrix.csv")))
 
-geneTable <- as_tibble(ff) %>%
+geneTable <- ffCalled %>%
     filter(transcript %in% canonicalIsoforms) %>%
-    filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT) %>%
     arrange(seg.mean) %>%
     distinct(ID,gene,transcript,.keep_all=T) %>%
     select(ID,gene,transcript,chrom,loc.start,loc.end,seg.mean,FDR) %>%

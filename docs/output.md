@@ -13,6 +13,7 @@ and is not named in the files.
 | `Proj_<no>___GeneTable.xlsx` | Called genes, one row per tumor and gene |
 | `GeneMatrix.csv` | Called genes, a matrix of genes by tumors |
 | `SegmentMatrix.csv` | Called genes with the segment they are in |
+| `README.txt` | Only if no gene is called in any tumor, in place of the three tables above |
 | `output.pdf`, `output.html` | This document |
 | `methods.pdf`, `methods.html` | The methods |
 
@@ -20,9 +21,9 @@ and is not named in the files.
 
 Every copy number value in the files is a log2 ratio of tumor to normal
 coverage, after GC correction and scaling for the number of reads,
-shifted so that one level of the tumor, the baseline, is 0
-(Methods, "Segment clustering and the baseline"). A positive value
-is a gain relative to the baseline, a negative value a loss.
+shifted so that the baseline, the median of the bins on the autosomes,
+is 0 (Methods, "Segment clustering and the baseline"). A positive
+value is a gain relative to the baseline, a negative value a loss.
 
 seqCNA does not estimate the purity (the fraction of tumor cells in
 the sample) or the ploidy of the tumor. So the log2 ratios are not
@@ -36,6 +37,10 @@ bound is strict: a segment at exactly 1 or -1 is not called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR < 0.05; they can be seen in the plots and the IGV file.
 
+For IMPACT505 projects the segment must also have at least 10 usable
+100 bp bins. The number of usable bins is not in the tables (Methods,
+"Gene-level calls").
+
 ## `Proj_<no>___seqSeg.pdf`
 
 One page per tumor, titled with the tumor ID.
@@ -48,7 +53,12 @@ One page per tumor, titled with the tumor ID.
   alternating chromosomes. The y axis runs from -5 to 5; points beyond
   that are not shown. In targeted sequencing there are bins only in the
   capture targets, so the points are not spread evenly along the
-  genome.
+  genome. For IMPACT505 the autosomes show only the bins of the bin
+  list (Methods, "Bin list"), summed in 500 bp windows (Methods, "Bin
+  size"), so a point, and a bin in `NumBins` and `num.mark`, is one
+  window. Chromosome X is not filtered: it shows every window with
+  more than 35 normal fragments, about as many points as chromosome 1,
+  the autosome with the most.
 - The red lines are the segments, at the level of their cluster.
 - The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
   and 1. Only segments below -1 or above 1 can be called.
@@ -63,8 +73,8 @@ pair:
 | `MAD` | Median absolute deviation (R `mad`, scaled to estimate a standard deviation) of the bin log2 ratios from their segment level: the noise in the data |
 | `nSegs` | Number of segments, chromosome X included |
 | `RMSD.Segs.noX` | Root mean square of the segment levels, chromosome X excluded; each segment counts once, whatever its length |
-| `sum.logr.sq` | Sum of the squared bin log2 ratios |
-| `rms.logr` | Root mean square of the bin log2 ratios. The normal with the lowest value is the one chosen |
+| `sd.logr` | Standard deviation of the bin log2 ratios, chromosome X included. The normal with the lowest value is the one chosen |
+| `rms.logr` | Root mean square of the bin log2 ratios |
 | `rms.logr.flat` | Root mean square of the bin log2 ratios around their segment level, another measure of the noise |
 
 Chromosome X is plotted but never called. If the tumor and the normal
@@ -98,13 +108,19 @@ The three tables list the genes called in at least one tumor
 tumor, a gene is given one segment: of the segments that its exons
 overlap, the one with the lowest log2 ratio, significant or not. The
 gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1. So a gene partly in a deletion is called as a
-deletion, and a gene partly in a gain is not called if the rest of it
-is in a segment with a lower log2 ratio. If no gene is called in any
-tumor, the tables are not written.
+ratio greater than 1 (for IMPACT505: and at least 10 usable 100 bp
+bins). So a gene partly in a deletion is called as a deletion, and a
+gene partly in a gain is not called if the rest of it is in a segment
+with a lower log2 ratio. If no gene is called in any tumor, the tables
+are not written, and `README.txt` says so instead.
 
 Genes are named by their gene symbol and the Ensembl ID of the
-canonical transcript used.
+canonical transcript used. If a gene panel was chosen for the project,
+the tables list only the genes of the panel. The human IMPACT panels
+have RefSeq IDs (`NM_...`) instead, except for IKZF1 and RECQL4 in
+IMPACT505, which have Ensembl IDs. For M-IMPACT_v2 the gene table and
+`GeneMatrix.csv` have one more column, `HGNC.gene`, the symbol of the
+human gene.
 
 ### `Proj_<no>___GeneTable.xlsx`
 
@@ -114,33 +130,34 @@ position.
 | Column | Meaning |
 |---|---|
 | `ID` | Tumor ID |
-| `gene`, `transcript` | Gene symbol and Ensembl transcript |
+| `gene`, `transcript` | Gene symbol and transcript ID |
 | `chrom`, `loc.start`, `loc.end` | The segment, as in the IGV file |
 | `seg.mean` | Log2 ratio of the segment, to 3 decimals |
 | `FDR` | FDR of the segment |
 
 ### `GeneMatrix.csv`
 
-One row per called gene. The columns are `gene`, `transcript`, then
-one column per tumor with at least one call. A value is the log2 ratio
-of the call, or 0 if the gene is not called in that tumor. A 0 means
-"not called", not a log2 ratio of 0: the gene can still be in a
-segment with a log2 ratio away from 0 that does not pass the
-threshold. Tumors without any call
-have no column.
+One row per called gene and transcript. The columns are `gene`,
+`transcript`, then one column per tumor with at least one call. A
+value is the log2 ratio of the call, to 3 decimals, or 0 if the gene
+is not called in that tumor. A 0 means "not called", not a log2 ratio
+of 0: the gene can still be in a segment with a log2 ratio away from 0
+that does not pass the threshold. Tumors without any call have no
+column.
 
 ### `SegmentMatrix.csv`
 
 The same calls with their segments, one row per called gene and
 segment, sorted by position. A row is the call of one tumor (or of
 several tumors with the same segment); its column holds the log2
-ratio, and the columns of the other tumors are empty.
+ratio, to 3 decimals, and the columns of the other tumors are empty.
 
 | Column | Meaning |
 |--------|------------|
 | `chrom`, `loc.start`, `loc.end`, `num.mark` | The segment, as in the IGV file |
 | `cluster` | Number of the segment's cluster within the tumor; for checking only |
 | `pValue`, `FDR` | p-value and FDR of the segment |
-| `start`, `stop`, `exon` | An exon of the gene that overlaps the segment |
-| `gene`, `transcript` | Gene symbol and Ensembl transcript |
+| `start`, `stop` | Start and end of an exon of the gene that overlaps the segment |
+| `gene`, `transcript` | Gene symbol and transcript ID |
+| `exon` | That exon, as named in the gene annotation (for example `exon12`) |
 | one column per tumor | Log2 ratio of the segment, in the rows of that tumor's calls |

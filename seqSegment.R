@@ -2,7 +2,7 @@
 # getPairedCounts.R
 #
 
-VERSION="6.0.0"
+VERSION="7.2.0"
 
 SNAME=Sys.getenv("SNAME")
 SDIR=Sys.getenv("SDIR")
@@ -15,6 +15,7 @@ args=list(
     COUNTS=NULL,
     ODIR=".",
     BINSIZE="auto",
+    BINLIST="",
     MINBINCOUNT=35,
     YLIM=5,
     TUMORID="",
@@ -34,7 +35,7 @@ if(is.null(args)) {
 
 }
 
-if(args$ODIR!="." & !dir.exists(args$ODIR)) {
+if(args$ODIR!="." && !dir.exists(args$ODIR)) {
     dir.create(args$ODIR,recursive=T)
 }
 
@@ -56,6 +57,60 @@ load(args$COUNTS)
 sampleId=counts$param$sampleId
 bb=counts$bb
 cArgs=counts$args
+
+#
+# X is 23 (human) or 20 (mouse); NA for any other genome.
+#
+
+XChr=NA
+if(cArgs$GENOME %in% c("hg19","b37"))
+    XChr=23
+if(cArgs$GENOME %in% c("mm10"))
+    XChr=20
+
+#
+# Bin list (BINLIST=file): a table with the columns chrom and pos, the
+# 100 bp bins of the autosomes to keep, as in counts$bb. Every other
+# autosomal bin is removed before segmentation. X is not filtered: the
+# list has no X bins, and X is not called (it stays in sd.logr, the
+# X.seg.mean.* values and the plot). Without BINLIST nothing is
+# removed.
+#
+
+binList=args$BINLIST
+if(binList!="") {
+
+    if(is.na(XChr)) {
+        cat("\n\n\tFATAL ERROR BINLIST is not supported for genome [",cArgs$GENOME,"]\n\n",sep="")
+        quit(status=1)
+    }
+    if(!file.exists(binList)) {
+        cat("\n\n\tFATAL ERROR no BINLIST file [",binList,"]\n\n",sep="")
+        quit(status=1)
+    }
+
+    keepBins=read.delim(binList)
+    if(!all(c("chrom","pos") %in% colnames(keepBins))) {
+        cat("\n\n\tFATAL ERROR BINLIST [",binList,"] needs the columns chrom and pos\n\n",sep="")
+        quit(status=1)
+    }
+
+    binKey=function(chrom,pos) {as.numeric(chrom)*1e9+as.numeric(pos)}
+    listed=binKey(bb$chrom,bb$pos) %in% binKey(keepBins$chrom,keepBins$pos)
+    binList.listed=nrow(keepBins)
+    binList.found=sum(listed)
+    if(binList.found==0) {
+        cat("\n\n\tFATAL ERROR no bin of BINLIST [",binList,"] is in the counts\n\n",sep="")
+        quit(status=1)
+    }
+
+    numBins100.all=nrow(bb)
+    bb=bb[listed | as.numeric(bb$chrom)>=XChr,]
+    cat("# binList =",binList,"\n")
+    cat("# binList: ",binList.found," of ",binList.listed," listed bins are in the counts; ",
+        nrow(bb)," of ",numBins100.all," 100 bp bins kept (X included)\n",sep="")
+
+}
 
 
 if(tolower(args$BINSIZE)=="auto") {
@@ -111,6 +166,20 @@ clusterThreshold=0.04
 out.seqseg=out
 out=clustersegs(out,threshold=clusterThreshold)
 
+#
+# Baseline: the zero is the median of the autosomal bins (see
+# include/clusterSegs.R). X is 23 (human) or 20 (mouse), set above; for
+# any other genome every bin is used.
+#
+
+if(is.na(XChr)) {
+    autoBins=rep(TRUE,nrow(out$data))
+} else {
+    autoBins=as.numeric(out$data$chrom)<XChr
+}
+
+out=centerOnBinMedian(out,autoBins)
+
 out$param=list()
 out$param$binSize=binSize
 out$param$sampleId=sampleId
@@ -120,7 +189,11 @@ out$param$minBinCount=args$MINBINCOUNT
 out$param$undo=list(undo.splits="sdundo",undo.SD=undo.SD)
 out$param$genome=cArgs$GENOME
 out$param$clusterThreshold=clusterThreshold
+out$param$baseline="bin.median.AUTO"
 out$param$seed=seed
+if(binList!="") {
+    out$param$binList=binList
+}
 
 #
 # probe.seg.values is the segment means projected
@@ -142,6 +215,14 @@ rms.logr.flat=sqrt(mean((out$dat[,3]-probe.seg.values)^2))
 frac.logR.ltNeg2=mean(out$dat[,3] < -2)
 
 #
+# sd.logr: SD of every bin, X included. selectBestMatch keeps the normal
+# with the lowest value. Unlike rms.logr it does not depend on where the
+# zero is.
+#
+
+sd.logr=sd(out$data[is.finite(out$data[,3]),3])
+
+#
 # mean of diploid cluster and sd for dmp-style significance
 #
 
@@ -151,6 +232,46 @@ pVal <- 2*pnorm(abs(out$output$seg.mean-cl0.mean),sd=cl0.sd,lower.tail=F)
 FDR <- p.adjust(pVal,"fdr")
 
 numSegments=nrow(out$output)
+
+#
+# num.bins100: the number of usable 100 bp bins (normal count above
+# MINBINCOUNT, after the bin list) in the windows of each segment. A
+# window of BINSIZE bp is one row of out$data and holds one or more
+# 100 bp bins, so this measures the size of a segment in the same unit
+# at every BINSIZE; num.mark counts windows. It is saved in the
+# _seqSeg.rda as out$param$num.bins100, one value per row of
+# out$output, and read from there by getGeneCalls MINBINS=. It is not
+# written to the .seg file, whose columns do not change.
+#
+# A row of out$data is matched to its window by
+# floor(maploc*1e6/binSize). That holds because seqsegment() puts each
+# window at its center, binSize*(k+0.5)/1e6 Mb for window k; if it ever
+# put it at the start or the end, rounding could match the next or the
+# previous window. Stop if any row is not at a window center. A window
+# whose normal count is above MINBINCOUNT only as a sum has no usable
+# 100 bp bin and counts 0; the log gives the number of such windows.
+#
+
+winPos=out$data$maploc*1e6/binSize
+if(any(abs(winPos-floor(winPos)-0.5)>1e-6)) {
+    cat("\n\n\tFATAL ERROR num.bins100: the rows of out$data are not at the centers",
+        " of the ",binSize," bp windows\n\n",sep="")
+    quit(status=1)
+}
+
+winKey=function(chrom,pos) {as.numeric(chrom)*1e9+floor(as.numeric(pos)/binSize)}
+usableWin=winKey(bb$chrom[bb$normal>args$MINBINCOUNT],bb$pos[bb$normal>args$MINBINCOUNT])
+usableWins=sort(unique(usableWin))
+usablePerWin=tabulate(match(usableWin,usableWins),nbins=length(usableWins))
+dataBins100=usablePerWin[match(winKey(out$data$chrom,out$data$maploc*1e6),usableWins)]
+dataBins100[is.na(dataBins100)]=0
+cat("# num.bins100: ",sum(dataBins100==0)," of ",length(dataBins100),
+    " windows have no usable 100 bp bin\n",sep="")
+num.bins100=integer(numSegments)
+for(ii in seq(numSegments)) {
+    num.bins100[ii]=sum(dataBins100[out$segRows[ii,1]:out$segRows[ii,2]])
+}
+out$param$num.bins100=num.bins100
 
 save(out,file=file.path(args$ODIR,paste0(sampleId,"_seqSeg",".rda")),compress=T)
 output=out$output
@@ -183,25 +304,29 @@ writeVariable("genome")
 arg.binsize=args$BINSIZE
 writeVariable("arg.binsize")
 writeVariable("binSize")
+if(binList!="") {
+    writeVariable("binList")
+    writeVariable("binList.listed")
+    writeVariable("binList.found")
+}
 numBins=nrow(out$data)
 writeVariable("numBins")
 writeVariable("undo.SD")
 writeVariable("seed")
+baseline="bin.median.AUTO"
+writeVariable("baseline")
+baseline.shift=out$cluster$baselineShift
+writeVariable("baseline.shift")
 writeVariable("global.mad")
 writeVariable("rms.derivative.noise")
 writeVariable("sum.logr.sq")
 writeVariable("rms.logr")
 writeVariable("rms.logr.flat")
 writeVariable("frac.logR.ltNeg2")
+writeVariable("sd.logr")
 
 numSegments=nrow(output)
 writeVariable("numSegments")
-
-XChr=NA
-if(cArgs$GENOME %in% c("hg19","b37"))
-    XChr=23
-if(cArgs$GENOME %in% c("mm10"))
-    XChr=20
 
 RMSD.seg.mean=sqrt(mean(output$seg.mean^2))
 autoII=output$chrom!=XChr
@@ -252,8 +377,8 @@ plot2Panels <- function(out) {
 
     text(0.5,YLIM+.5-1.4,
         paste(
-            "sum.logr.sq =",
-            formatC(sum.logr.sq,format="f"),
+            "sd.logr =",
+            formatC(sd.logr,format="f"),
             "rms.logr =",
             formatC(rms.logr,format="f"),
             "rms.logr.flat =",
@@ -288,8 +413,8 @@ plot1Panels <- function(out) {
             )
 
     label2=paste(
-            "sum.logr.sq =",
-            formatC(sum.logr.sq,format="f"),
+            "sd.logr =",
+            formatC(sd.logr,format="f"),
             "rms.logr =",
             formatC(rms.logr,format="f"),
             "rms.logr.flat =",
