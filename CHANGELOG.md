@@ -11,8 +11,14 @@ project adheres to
 
 A new baseline and choice of the normal for every assay, and a new
 segmentation and calling path for the IMPACT505 panel on b37
-(`-g IMPACT505`). 7.0.0 (branch `rel/v7.0.0`) was not released; its
-gene-call rules are not in 7.2.0.
+(`-g IMPACT505`).
+
+7.0.0 (branch `rel/v7.0.0`) was not released: its new gene-calling
+method did not work and could not be fixed. 7.2.0 is built on the code
+before it (`devs` at 0ed41ae) and has none of its gene-call rules; two
+of its other fixes are open issues (`00.ISSUES.md` #18, #19). There is
+no 7.1.0: the number was skipped on purpose, to mark the abandoned
+7.0.0.
 
 The IMPACT505 path was run through `PIPE.sh` on 1,500 tumors x 25
 normals (run `redo-2612-13-gaf1e653`) and scored against the clinical
