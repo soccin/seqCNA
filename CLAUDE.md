@@ -235,8 +235,8 @@ After the pipeline:
   then `_02` (call tables) or `_03` (no significant calls), then `_99`,
   with `{PROJNO}`, `{RUNDIR}`, `{VERSION}` and `{RULE}` filled in.
   `{RULE}` is the calling rule of the run, from `MINBINS=` in
-  `00.RUNSTATUS.txt`: "the FDR < 0.05 and abs(log2R) > 1", or for
-  IMPACT505 the level and size rule. Keep the two texts in
+  `00.RUNSTATUS.txt`: "the FDR < 0.05 and abs(log2R) > 1", and for
+  IMPACT505 the size rule added to it. Keep the two texts in
   `delivery.sh` in step with `getGeneCalls.R`.
   `DELIVERY_ZIP.md` is the email to use, by hand, when the results go
   out as a ZIP attachment. The templates and `DELIVERY_ZIP.md` are not
@@ -417,8 +417,10 @@ tree is dirty).
   `TARGETTED` is otherwise 100 and `sWGS` `auto`. `seqsegment()` sums
   the 100 bp bins per window, then applies `MINBINCOUNT` to the sum.
 - getGeneCalls.R: significant if `FDR < 0.05` and `|seg.mean| > 1`
-  (`MINBINS=0`, the default). With `MINBINS=n`: `|seg.mean| > 1` and
-  `num.bins100 >= n`, no FDR test. `PIPE.sh` sets `MINBINS=10` for
+  (`MINBINS=0`, the default). With `MINBINS=n`: the same and
+  `num.bins100 >= n`. The FDR test applies to every assay: without it
+  IMPACT505 gene calls lost precision against DMP (0.65 against 0.75;
+  `../endToEndScore_report.md`). `PIPE.sh` sets `MINBINS=10` for
   IMPACT505 with its bin list and passes it as the third argument of
   `postProcess.sh`. `num.bins100` (usable 100 bp bins in each segment)
   is saved by seqSegment in the `_seqSeg.rda` as

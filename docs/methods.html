@@ -298,15 +298,15 @@ changes are not called. Because the lowest segment is chosen first, a
 gene partly in a deletion is called as a deletion, and a gene partly in
 a gain is not called if the rest of it is in a segment with a lower log2
 ratio.</p>
-<p>For IMPACT505 on GRCh37/b37 the rule is different. The gene is called
-if its segment has an absolute log2 ratio greater than 1 and holds at
-least 10 usable 100 bp bins: bins of the bin list with more than 35
-normal fragments, in the windows of the segment. The FDR is computed and
-reported but not used. This rule was chosen by comparing the segments of
-1,477 IMPACT505 tumors with their clinical MSK-IMPACT copy number
-segments: there, the FDR test removed true segments (recall 0.74 to
-0.57) for a small gain in precision, and the size rule removes the
-segments of one to a few bins, which are mostly false.</p>
+<p>For IMPACT505 on GRCh37/b37 the segment must also hold at least 10
+usable 100 bp bins: bins of the bin list with more than 35 normal
+fragments, in the windows of the segment. The size rule removes the
+segments of one to a few bins, which are mostly false. The rule was
+checked on 1,477 IMPACT505 tumors against their clinical MSK-IMPACT copy
+number results: the size rule gave the best agreement of the segments,
+and the FDR test, which the clinical pipeline also applies, is needed
+for the agreement of the gene calls (without it, precision 0.65; with
+it, 0.75, for a recall of 0.68 instead of 0.71).</p>
 <p>Calls are made on the autosomes only. A call on chromosome X would
 need a sex-matched normal and the known sex of the sample, which are
 rarely available. Chromosome X is still counted, segmented and
