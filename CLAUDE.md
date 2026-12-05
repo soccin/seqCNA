@@ -206,7 +206,7 @@ its queued jobs (EXIT trap; also on SIGTERM, SIGINT, SIGHUP).
 
 The client-facing version is static: the `- **Version:** vX.Y.Z`
 line of `VERSION.md`, changed by hand only when a release is made,
-with a git tag of the same name (`v6.0.0`). Never derive it from git.
+with a git tag of the same name (`v7.2.0`). Never derive it from git.
 `PIPE.sh` reads it with `bin/getRelease.sh`, records it as `RELEASE=`
 in `00.RUNSTATUS.txt` and `cmd.sh.log`, and stops if it is missing;
 `VERSION=` there is `git describe --tags --always --long --dirty`, the

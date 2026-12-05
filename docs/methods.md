@@ -166,12 +166,18 @@ plotted.
 
 ### Software
 
-seqCNA 6.0.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
-pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. DNAcopy
-1.75.5 fixed the weights used in weighted segmentation (earlier
-releases segmented every chromosome after the first with the weights
-of the first chromosome), so the results differ from those of seqCNA
-5.x, which ran with an earlier DNAcopy.
+seqCNA 7.2.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
+pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. The
+results differ from those of seqCNA 6.x: the baseline is the median
+of the autosomal bins (it was the level of one segment cluster), the
+normal is chosen by the standard deviation of the bin log2 ratios (it
+was the root mean square, which depends on the baseline), and
+IMPACT505 on GRCh37/b37 is segmented on its bin list in 500 bp
+windows, with the size rule for gene calls. DNAcopy 1.75.5 fixed the
+weights used in weighted segmentation (earlier releases segmented
+every chromosome after the first with the weights of the first
+chromosome), so the results also differ from those of seqCNA 5.x,
+which ran with an earlier DNAcopy.
 
 
 ## References

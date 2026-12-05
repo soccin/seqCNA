@@ -19,7 +19,9 @@ Source code: https://github.com/soccin/seqCNA
 1. **Read counting and binning.** For each tumor/normal pair, the pipeline counts
    fragments in 100 bp bins, each fragment once at its midpoint. For targeted/exome data
    (MSK-IMPACT, WES) these bins are segmented as they are; for shallow WGS they are merged
-   into larger bins, with the size chosen for each pair from the normal's coverage.
+   into larger bins, with the size chosen for each pair from the normal's coverage. For
+   IMPACT505 on b37 only the 100 bp bins of a fixed list (near the targets, well covered
+   and stable across 1,499 normals) are kept on the autosomes, summed in 500 bp windows.
 
 2. **GC normalization.** Raw bin counts are corrected for GC-content bias, which is the
    dominant technical confounder in coverage-based copy number analysis.
@@ -40,8 +42,9 @@ Source code: https://github.com/soccin/seqCNA
 
 6. **Gene-level calls.** Each gene is given the log2 ratio of one segment: of the
    segments its exons overlap, the one with the lowest log2 ratio. The gene is called if
-   that segment has FDR < 0.05 and |log2R| > 1, on the autosomes only. A call is a log2
-   ratio; it is not put into a category such as gain, amplification or deletion.
+   that segment has FDR < 0.05 and |log2R| > 1, on the autosomes only; for IMPACT505
+   the segment must also hold at least 10 usable 100 bp bins. A call is a log2 ratio; it
+   is not put into a category such as gain, amplification or deletion.
 
 ### Inputs
 
@@ -152,7 +155,7 @@ cannot be run.
 **Call thresholds are fixed, not data-driven**
 
 Significant gene-level calls are reported when FDR < 0.05 and |log2R| > 1 (i.e., a
-coverage ratio more than twice or less than half that of the tumor's baseline cluster).
+coverage ratio more than twice or less than half that of the tumor's baseline).
 This threshold is hard-coded and not adapted to tumor purity. As purity drops, the log2
 ratio of every change moves toward 0, so real events can fall under the fixed threshold
 and be missed. Conversely, noisy samples
