@@ -230,8 +230,9 @@ After the pipeline:
   `unzip -p`). `PROJNO` and `GENOME_TAG` come from `00.RUNSTATUS.txt`; the tag is mapped to the
   assemblies the database accepts (b37, hg19, hybrid, mm10).
   `bin/readme2yaml.R` writes `project.yaml` (pipeline `seqcna`) from
-  the first `README.txt` going up to `Proj_<no>`; there is no fallback
-  to `README.md`. The email is built from `tmpldeliveryEmail_01.txt`,
+  the first `README.txt` or `REQUEST.txt` (newer projects; same
+  `Key: value` lines) going up to `Proj_<no>`, `README.txt` first in
+  each folder, as in adagio; there is no fallback to `README.md`. The email is built from `tmpldeliveryEmail_01.txt`,
   then `_02` (call tables) or `_03` (no significant calls), then `_99`,
   with `{PROJNO}`, `{RUNDIR}`, `{VERSION}` and `{RULE}` filled in.
   `{RULE}` is the calling rule of the run, from `MINBINS=` in

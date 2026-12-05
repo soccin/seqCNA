@@ -129,8 +129,9 @@ the run `COMPLETED`, the deliverables are present, no table names a
 normal of `pairing.tsv`, and you can read the delivery folder. Then it:
 
 - writes `project.yaml` (`bin/readme2yaml.R`) from the run's genome
-  and the PI and investigator emails of the first `README.txt` found
-  going up from the analysis directory to `Proj_<no>`;
+  and the PI and investigator emails of the first `README.txt` or
+  `REQUEST.txt` found going up from the analysis directory to
+  `Proj_<no>` (`README.txt` first in each folder);
 - copies, as `svc_core001_bot01`, the deliverables of `<Proj_No>/`
   (not the PNGs), and the PDF and HTML of `docs/methods.md` and
   `docs/output.md` (not the `.md`), to `r_NNN/seqcna`;
@@ -144,7 +145,7 @@ normal of `pairing.tsv`, and you can read the delivery folder. Then it:
 The email gives the release in `VERSION.md` of the checkout the script
 is run from and links to `docs/output.md` and `docs/methods.md` on
 GitHub at that tag. A delivery folder other than
-`<pi>/<invest>/Proj_<no>` for the PI and investigator of `README.txt`
+`<pi>/<invest>/Proj_<no>` for the PI and investigator of `README.txt` (or `REQUEST.txt`)
 gives a `WARNING`. The email states the calling rule of the run
 (`{RULE}` in the templates): FDR < 0.05 and abs(log2R) > 1, and, for an
 IMPACT505 run (`MINBINS=10` in `00.RUNSTATUS.txt`), also at least 10
