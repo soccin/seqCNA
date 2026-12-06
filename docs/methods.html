@@ -302,6 +302,11 @@ baseline. This threshold is on the log2 ratio only; smaller changes are
 not called. Because the lowest segment is chosen first, a gene partly in
 a deletion is called as a deletion, and a gene partly in a gain is not
 called if the rest of it is in a segment with a lower log2 ratio.</p>
+<p>In a 100% pure, clonal tumor with a diploid baseline, the log2 ratio
+cutoff of 1 is a loss of 1 copy (2 to 1) or a gain of 2 copies (2 to 4).
+Lower purity, subclonal changes or a non-diploid genome all make the
+log2 ratio smaller, so the gene calls favor high-purity, clonal tumors
+and can miss real changes in lower-purity or subclonal samples.</p>
 <p>For IMPACT505 on GRCh37/b37 the segment must also hold at least 10
 usable 100 bp bins: bins of the bin list with more than 35 normal
 fragments, in the windows of the segment. The size rule removes the

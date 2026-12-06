@@ -38,6 +38,14 @@ bound is inclusive: a segment at exactly 1 or -1 is called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR < 0.05; they can be seen in the plots and the IGV file.
 
+In a 100% pure, clonal tumor with a diploid baseline, the log2 ratio
+cutoff of 1 is a loss of 1 copy (2 to 1) or a gain of 2 copies
+(2 to 4). Lower purity, subclonal changes or a non-diploid genome all
+make the log2 ratio smaller, so the gene calls favor high-purity,
+clonal tumors and can miss real changes in lower-purity or subclonal
+samples. If this is important for your project, contact us about
+adjusting the thresholds.
+
 For IMPACT505 projects the segment must also have at least 10 usable
 100 bp bins. The number of usable bins is not in the tables (Methods,
 "Gene-level calls").
