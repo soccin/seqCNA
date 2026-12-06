@@ -922,7 +922,7 @@ fi
 echo BINSIZE=$BINSIZE
 
 #
-# Calling rule. Every assay: FDR < 0.05 and |seg.mean| > 1. IMPACT505
+# Calling rule. Every assay: FDR < 0.05 and |seg.mean| >= 1. IMPACT505
 # with its bin list: the segment must also have at least 10 usable
 # 100 bp bins (num.bins100 in the _seqSeg.rda; getGeneCalls
 # MINBINS=10).

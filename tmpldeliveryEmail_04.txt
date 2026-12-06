@@ -1,0 +1,4 @@
+
+  A gene is called in a tumor if its segment has FDR < {FDR_CUT} and abs(log2R) >= {LOGR_CUT}{SIZE_RULE}. Calls are made on the autosomes only; chromosome X is not called.
+
+  A gene needs at least a 2-fold change, relative to the sample's baseline, to be called. In a 100% pure, clonal tumor with a diploid baseline, this is a loss of 1 copy (2 to 1) or a gain of 2 copies (2 to 4). Lower purity, subclonal changes or a non-diploid genome all reduce the fold change of a given copy number change, requiring larger changes to be called, which can result in missed calls (false negatives). If this is important for your project, contact us about adjusting the thresholds.
