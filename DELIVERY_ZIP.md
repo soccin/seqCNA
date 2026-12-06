@@ -12,7 +12,7 @@ The output folder contains the following files (output.pdf, in the same folder, 
 
 - Proj_{PROJNO}___IGV.seg has the segments of every tumor. This file can be loaded into IGV to view a genome-wide figure.
 
-- The gene calls are in three tables, which hold the same calls in different layouts:
+- The following contain significant genes and segments:
 
   * Proj_{PROJNO}___GeneTable.xlsx: one row per tumor and called gene, with the segment the gene is in and its log2 ratio and FDR.
 
