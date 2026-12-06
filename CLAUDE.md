@@ -193,7 +193,10 @@ task, id `<arrayid>_<task>`, log `<logdir>/<arrayid>_<task>.out`.
    `magick` merges the `_seqSeg.redacted.png` plots into
    `<ProjNo>___seqSeg.pdf`. So every deliverable except the PNGs names
    a sample by its tumor ID only. Logs in `SLURM.04.POST/`.
-8. DELIVERABLES and STAGING (control job): every best-pair `.seg`,
+8. DELIVERABLES and STAGING (control job): writes
+   `<ProjNo>/VERSION.txt` (`RELEASE`, `VERSION`, `DATE` the run
+   started, `ASSAY_TYPE`, `ASSAY`, `GENOME` = `GENOME_TAG`), delivered
+   with the results; every best-pair `.seg`,
    `.out`, `.png`, `.redacted.png`, `pairing.tsv` and every `<ProjNo>/`
    file must be non-empty; `bCheckAll` sweeps every job of the run;
    `STATUS=COMPLETED`.
@@ -210,8 +213,9 @@ with a git tag of the same name (`v7.2.0`). Never derive it from git.
 `PIPE.sh` reads it with `bin/getRelease.sh`, records it as `RELEASE=`
 in `00.RUNSTATUS.txt` and `cmd.sh.log`, and stops if it is missing;
 `VERSION=` there is `git describe --tags --always --long --dirty`, the
-exact code. `delivery.sh` puts the release of its own checkout in the
-email and the `docs/output.md` and `docs/methods.md` links.
+exact code. Both also go to the client in `<ProjNo>/VERSION.txt`.
+`delivery.sh` puts the release of its own checkout in the email and
+the `docs/output.md` and `docs/methods.md` links.
 
 After the pipeline:
 - `seqCNA/delivery.sh [-n] -d|DELIVERY_DIR[/r_NNN]`, run from the
@@ -222,8 +226,9 @@ After the pipeline:
   `/data1/core002/res/bic/results/<pi>/<invest>/Proj_<no>` from the
   `.../Users/<Pi>/<Invest>/Proj_<no>` path, the run folder is the next
   `r_NNN`, and `-n` prints those writes and the permissions-database
-  call instead of running them. It copies the IGV `.seg`, the PDF and
-  the three call tables (or `README.txt`), plus `docs/methods.pdf`,
+  call instead of running them. It copies the IGV `.seg`, the PDF,
+  `VERSION.txt` (required) and the three call tables (or `README.txt`),
+  plus `docs/methods.pdf`,
   `.html` and `docs/output.pdf`, `.html`, to `r_NNN/seqcna/`; never
   the `.md`, the PNGs or `pairing.tsv`. Before copying it stops if a table still contains
   `__<normal>` for a normal in `pairing.tsv` (the xlsx is read with
