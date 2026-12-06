@@ -14,6 +14,7 @@ and is not named in the files.
 | `GeneMatrix.csv` | Called genes, a matrix of genes by tumors |
 | `SegmentMatrix.csv` | Called genes with the segment they are in |
 | `README.txt` | Only if no gene is called in any tumor, in place of the three tables above |
+| `VERSION.txt` | The version of seqCNA that made the results, the run date, the assay and the genome |
 | `output.pdf`, `output.html` | This document |
 | `methods.pdf`, `methods.html` | The methods |
 
@@ -161,3 +162,16 @@ ratio, to 3 decimals, and the columns of the other tumors are empty.
 | `gene`, `transcript` | Gene symbol and transcript ID |
 | `exon` | That exon, as named in the gene annotation (for example `exon12`) |
 | one column per tumor | Log2 ratio of the segment, in the rows of that tumor's calls |
+
+## `VERSION.txt`
+
+The run that made the results, one `KEY=value` per line:
+
+| Key | Meaning |
+|--------|------------|
+| `RELEASE` | The seqCNA release (for example `v7.2.0`) |
+| `VERSION` | The exact code: `git describe` of the pipeline; ends in `-dirty` if the code had uncommitted changes |
+| `DATE` | The date the run started |
+| `ASSAY_TYPE` | `TARGETTED` (targeted panel or exome) or `sWGS` (shallow whole genome) |
+| `ASSAY` | The gene annotation used for the calls (for example `IMPACT505`, `Exome`) |
+| `GENOME` | The reference genome of the BAMs (for example `b37`) |

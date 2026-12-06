@@ -7,6 +7,20 @@ The format is based on
 project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `PIPE.sh` writes `<ProjNo>/VERSION.txt` in the DELIVERABLES stage:
+  `RELEASE` (`VERSION.md`), `VERSION` (`git describe`), `DATE` (the
+  run start), `ASSAY_TYPE`, `ASSAY` and `GENOME` (`GENOME_TAG`) of the
+  run. `delivery.sh` delivers it and stops without it, so a run made
+  before this change needs the file before it can be delivered.
+  Described in `docs/output.md`.
+
+### Not tested
+- `VERSION.txt` has not been written by a `PIPE.sh` run or delivered
+  by `delivery.sh`.
+
 ## [7.2.0] - 2026-12-05
 
 A new baseline and choice of the normal for every assay, and a new

@@ -102,8 +102,10 @@ whole run (an interactive job, tmux, nohup):
 
 Deliverables land in `<Proj_No>/`: `<Proj_No>___IGV.seg`,
 `GeneMatrix.csv`, `SegmentMatrix.csv`, `<Proj_No>___GeneTable.xlsx`
-(or `README.txt` when no gene is significant) and
-`<Proj_No>___seqSeg.pdf`; `docs/output.md` describes each one, and
+(or `README.txt` when no gene is significant),
+`<Proj_No>___seqSeg.pdf` and `VERSION.txt` (release, git version,
+run date, assay and genome of the run); `docs/output.md` describes
+each one, and
 `docs/methods.md` the method. They name each sample by its tumor ID
 only, so they do not show which normal was used. `<Proj_No>/` also
 holds the per-pair PNGs, titled with the pair ID `<tumor>__<normal>`;
