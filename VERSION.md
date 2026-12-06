@@ -1,4 +1,4 @@
 # Version Information
 
 ## seqCNA
-- **Version:** v7.2.0
+- **Version:** v7.2.1

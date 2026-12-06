@@ -147,12 +147,19 @@ A gene is in a segment if one of its exons overlaps the segment. In
 each tumor a gene is given one segment: of the segments it overlaps,
 the one with the lowest log2 ratio, whether significant or not. The
 gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1, a coverage ratio more than twice or less than
-half that of the baseline. This threshold is on the log2 ratio only;
+ratio of 1 or more, a coverage ratio at least twice or at most half
+that of the baseline. This threshold is on the log2 ratio only;
 smaller changes are not called. Because the lowest segment is chosen
 first, a gene partly in a deletion is called as a deletion, and a gene
 partly in a gain is not called if the rest of it is in a segment with
 a lower log2 ratio.
+
+In a 100% pure, clonal tumor with a diploid baseline, the log2 ratio
+cutoff of 1 is a loss of 1 copy (2 to 1) or a gain of 2 copies
+(2 to 4). Lower purity, subclonal changes or a non-diploid genome all
+make the log2 ratio smaller, so the gene calls favor high-purity,
+clonal tumors and can miss real changes in lower-purity or subclonal
+samples.
 
 For IMPACT505 on GRCh37/b37 the segment must also hold at least 10
 usable 100 bp bins: bins of the bin list with more than 35 normal
@@ -171,7 +178,7 @@ plotted.
 
 ### Software
 
-seqCNA 7.2.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
+seqCNA 7.2.1 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
 pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. The
 results differ from those of seqCNA 6.x: the baseline is the median
 of the autosomal bins (it was the level of one segment cluster), the

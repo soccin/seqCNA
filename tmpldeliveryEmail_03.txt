@@ -1,2 +1,2 @@
 
-- README.txt: no gene was called (on the autosomes, no gene is in a segment where {RULE}), so there are no gene-level or segment-level call tables for this project. Changes below this threshold are not called; they can be seen in the plots and the IGV file (see output.pdf).
+- README.txt: no gene was called in any tumor, so there are no call tables.
