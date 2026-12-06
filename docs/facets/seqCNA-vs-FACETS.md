@@ -42,7 +42,7 @@ Source code: https://github.com/soccin/seqCNA
 
 6. **Gene-level calls.** Each gene is given the log2 ratio of one segment: of the
    segments its exons overlap, the one with the lowest log2 ratio. The gene is called if
-   that segment has FDR < 0.05 and |log2R| > 1, on the autosomes only; for IMPACT505
+   that segment has FDR < 0.05 and |log2R| >= 1, on the autosomes only; for IMPACT505
    the segment must also hold at least 10 usable 100 bp bins. A call is a log2 ratio; it
    is not put into a category such as gain, amplification or deletion.
 
@@ -154,8 +154,8 @@ cannot be run.
 
 **Call thresholds are fixed, not data-driven**
 
-Significant gene-level calls are reported when FDR < 0.05 and |log2R| > 1 (i.e., a
-coverage ratio more than twice or less than half that of the tumor's baseline).
+Significant gene-level calls are reported when FDR < 0.05 and |log2R| >= 1 (i.e., a
+coverage ratio at least twice or at most half that of the tumor's baseline).
 This threshold is hard-coded and not adapted to tumor purity. As purity drops, the log2
 ratio of every change moves toward 0, so real events can fall under the fixed threshold
 and be missed. Conversely, noisy samples

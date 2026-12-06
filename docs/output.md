@@ -32,9 +32,9 @@ converted to numbers of copies, and the baseline is not known to be
 two copies.
 
 A gene is called when its segment has FDR < 0.05 and an absolute log2
-ratio greater than 1, that is a coverage ratio more than twice or less
-than half that of the baseline (Methods, "Gene-level calls"). The
-bound is strict: a segment at exactly 1 or -1 is not called. The
+ratio of 1 or more, that is a coverage ratio at least twice or at
+most half that of the baseline (Methods, "Gene-level calls"). The
+bound is inclusive: a segment at exactly 1 or -1 is called. The
 threshold is on the log2 ratio only. Smaller changes are not called,
 even with FDR < 0.05; they can be seen in the plots and the IGV file.
 
@@ -62,7 +62,7 @@ One page per tumor, titled with the tumor ID.
   the autosome with the most.
 - The red lines are the segments, at the level of their cluster.
 - The dashed horizontal lines are at log2 ratios -1, log2(1.5) = 0.58
-  and 1. Only segments below -1 or above 1 can be called.
+  and 1. Only segments at or below -1 or at or above 1 can be called.
 - The dotted horizontal lines are at plus and minus the MAD.
 
 The two lines of text at the top are measures of the data of the
@@ -109,7 +109,7 @@ The three tables list the genes called in at least one tumor
 tumor, a gene is given one segment: of the segments that its exons
 overlap, the one with the lowest log2 ratio, significant or not. The
 gene is called if that segment has FDR < 0.05 and an absolute log2
-ratio greater than 1 (for IMPACT505: and at least 10 usable 100 bp
+ratio of 1 or more (for IMPACT505: and at least 10 usable 100 bp
 bins). So a gene partly in a deletion is called as a deletion, and a
 gene partly in a gain is not called if the rest of it is in a segment
 with a lower log2 ratio. If no gene is called in any tumor, the tables

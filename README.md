@@ -149,7 +149,7 @@ is run from and links to `docs/output.md` and `docs/methods.md` on
 GitHub at that tag. A delivery folder other than
 `<pi>/<invest>/Proj_<no>` for the PI and investigator of `README.txt` (or `REQUEST.txt`)
 gives a `WARNING`. The email states the calling rule of the run
-(`{RULE}` in the templates): FDR < 0.05 and abs(log2R) > 1, and, for an
+(`{RULE}` in the templates): FDR < 0.05 and abs(log2R) >= 1, and, for an
 IMPACT505 run (`MINBINS=10` in `00.RUNSTATUS.txt`), also at least 10
 usable 100 bp bins. For a delivery by email instead, zip
 `seqcna/` and use `DELIVERY_ZIP.md`, filling in `{PROJNO}`,
@@ -249,7 +249,7 @@ INPUTS=File         File containing the paths to the output directories of
 ODIR=Directory      Directory to write output files.  Default: "."
 
 MINBINS=(Integer)   Calling rule. 0: a gene is called if its segment has
-                    FDR < 0.05 and |seg.mean| > 1. n > 0: the same, and
+                    FDR < 0.05 and |seg.mean| >= 1. n > 0: the same, and
                     at least n usable 100 bp bins in the segment.
                     The bin counts are read from the
                     _seqSeg.rda next to each .seg (written by
