@@ -34,12 +34,9 @@ if [ "$#" -lt 3 ]; then
     exit 1
 fi
 
-if [ -z "${SBATCH_SCRIPT_DIR:-}" ]; then
-    echo "FATAL ERROR: SBATCH_SCRIPT_DIR is not set"
-    echo "submit with ~/bin/sbatch, which exports it"
-    exit 1
-fi
-SDIR=$(cd "$SBATCH_SCRIPT_DIR/../../.." && pwd)
+OSDIR="${SBATCH_SCRIPT_DIR:-$( cd "$( dirname "$0" )" && pwd )}"
+
+SDIR=$(cd "$OSDIR/../../.." && pwd)
 if [ ! -e "$SDIR/getPairedCounts" ]; then
     echo "FATAL ERROR: no seqCNA checkout at SDIR=[$SDIR]"
     exit 1
