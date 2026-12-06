@@ -75,7 +75,8 @@
 #   BEST    control job: selectBestMatch (pairing.tsv), outAll/, prune out/
 #   POST    one job: postProcess.sh                      SLURM.04.POST
 #           (deliverables name samples by tumor id only)
-#   STAGING control job: sweep of every job, deliverables, COMPLETED
+#   STAGING control job: <ProjNo>/VERSION.txt, sweep of every job,
+#           deliverables, COMPLETED
 #
 # Ported from the ChIP-seq control job (v1.0.0); see
 # docs/dev/SLURM_PORT.md.
@@ -1423,6 +1424,20 @@ waitStage POST
 
 setStage DELIVERABLES
 
+#
+# $PROJNO/VERSION.txt, delivered with the results: the version of the
+# pipeline that made them (RELEASE from VERSION.md, VERSION from git),
+# the date the run started, the assay and the genome of the BAMs.
+#
+cat >$PROJNO/VERSION.txt <<EOS
+RELEASE=$SCRIPT_RELEASE
+VERSION=$SCRIPT_VERSION
+DATE=${RUN_STARTED%% *}
+ASSAY_TYPE=$ASSAY_TYPE
+ASSAY=$ASSAY
+GENOME=$GENOME_TAG
+EOS
+
 for oDir in $(cat bestMatches____out); do
     sID=$(basename $oDir)
     checkFile $oDir/${sID}_seqSeg.seg
@@ -1433,6 +1448,7 @@ done
 checkFile pairing.tsv
 checkFile $PROJNO/${PROJNO}___IGV.seg
 checkFile $PROJNO/${PROJNO}___seqSeg.pdf
+checkFile $PROJNO/VERSION.txt
 #
 # getGeneCalls writes README.txt instead of the matrices when no gene
 # passes the significance cuts.
