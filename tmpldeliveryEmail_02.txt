@@ -1,5 +1,5 @@
 
-- The gene calls are in three tables, which hold the same calls in different layouts:
+- The following contain significant genes and segments:
 
   * Proj_{PROJNO}___GeneTable.xlsx: one row per tumor and called gene, with the segment the gene is in and its log2 ratio and FDR.
 
