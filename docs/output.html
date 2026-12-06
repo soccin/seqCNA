@@ -216,6 +216,11 @@ named in the files.</p>
 above</td>
 </tr>
 <tr>
+<td><code>VERSION.txt</code></td>
+<td>The version of seqCNA that made the results, the run date, the assay
+and the genome</td>
+</tr>
+<tr>
 <td><code>output.pdf</code>, <code>output.html</code></td>
 <td>This document</td>
 </tr>
@@ -483,6 +488,51 @@ only</td>
 <tr>
 <td>one column per tumor</td>
 <td>Log2 ratio of the segment, in the rows of that tumor’s calls</td>
+</tr>
+</tbody>
+</table>
+<h1 data-number="5" id="version.txt"><span
+class="header-section-number">5</span> <code>VERSION.txt</code></h1>
+<p>The run that made the results, one <code>KEY=value</code> per
+line:</p>
+<table>
+<colgroup>
+<col style="width: 40%" />
+<col style="width: 60%" />
+</colgroup>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RELEASE</code></td>
+<td>The seqCNA release (for example <code>v7.2.0</code>)</td>
+</tr>
+<tr>
+<td><code>VERSION</code></td>
+<td>The exact code: <code>git describe</code> of the pipeline; ends in
+<code>-dirty</code> if the code had uncommitted changes</td>
+</tr>
+<tr>
+<td><code>DATE</code></td>
+<td>The date the run started</td>
+</tr>
+<tr>
+<td><code>ASSAY_TYPE</code></td>
+<td><code>TARGETTED</code> (targeted panel or exome) or
+<code>sWGS</code> (shallow whole genome)</td>
+</tr>
+<tr>
+<td><code>ASSAY</code></td>
+<td>The gene annotation used for the calls (for example
+<code>IMPACT505</code>, <code>Exome</code>)</td>
+</tr>
+<tr>
+<td><code>GENOME</code></td>
+<td>The reference genome of the BAMs (for example <code>b37</code>)</td>
 </tr>
 </tbody>
 </table>

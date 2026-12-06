@@ -218,16 +218,19 @@ for f in "${DOCS[@]}"; do
 done
 
 ##
-# Deliverables: the IGV .seg and the PDF, then either the three call
-# tables or getGeneCalls' README.txt (nothing significant)
+# Deliverables: the IGV .seg, the PDF and VERSION.txt (written by
+# PIPE.sh: release, git version, date, assay, genome of the run), then
+# either the three call tables or getGeneCalls' README.txt (nothing
+# significant)
 
 PDIR=$CWD/$PROJ
 SEG=$PDIR/${PROJ}___IGV.seg
 PDF=$PDIR/${PROJ}___seqSeg.pdf
+RUNVERSION=$PDIR/VERSION.txt
 TABLES=("$PDIR/GeneMatrix.csv" "$PDIR/SegmentMatrix.csv" "$PDIR/${PROJ}___GeneTable.xlsx")
 NOCALLS=$PDIR/README.txt
 
-for f in "$SEG" "$PDF"; do
+for f in "$SEG" "$PDF" "$RUNVERSION"; do
     if [ ! -s "$f" ]; then
         fatal "missing or empty $f"
     fi
@@ -240,7 +243,7 @@ if [ -e "$NOCALLS" ]; then
         fi
     done
     HAS_CALLS=0
-    FILES=("$SEG" "$PDF" "$NOCALLS")
+    FILES=("$SEG" "$PDF" "$RUNVERSION" "$NOCALLS")
 else
     for f in "${TABLES[@]}"; do
         if [ ! -s "$f" ]; then
@@ -248,7 +251,7 @@ else
         fi
     done
     HAS_CALLS=1
-    FILES=("$SEG" "$PDF" "${TABLES[@]}")
+    FILES=("$SEG" "$PDF" "$RUNVERSION" "${TABLES[@]}")
 fi
 
 #
