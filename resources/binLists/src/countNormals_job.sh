@@ -4,37 +4,66 @@
 #SBATCH -t 01:30:00
 #SBATCH -c 1
 #SBATCH --mem=12G
+#SBATCH -o SLM/countNormal.%j.out
 
 #
-# countNormals_job.sh BAM_LIST OUTDIR
+# countNormals_job.sh OUTDIR BAM
 #
-# Step 1 of building a bin list (docs/dev/BIN_LISTS.md): one array task
-# per normal BAM. BAM_LIST has one BAM path per line (anything after a
-# tab or comma is ignored); task n counts line n and writes
-# OUTDIR/<n>.rds. Submit from the directory that holds the checkout as
-# seqCNA/, with R 4.5.1 on PATH:
+# Step 1 of building a bin list (docs/dev/BIN_LISTS.md): counts one
+# normal BAM and writes OUTDIR/<base>.rds, where <base> is the BAM file
+# name without .bam. One job per BAM; the BAM is the last argument so
+# that xargs can append it. Submit with ~/bin/sbatch, which exports
+# SBATCH_SCRIPT_DIR, from which the script finds the checkout. R 4.5.1
+# must be on PATH:
 #
-#   N=$(wc -l <BAM_LIST)
-#   /usr/bin/sbatch --array=1-$N -o LOGDIR/%A_%a.out \
-#       seqCNA/resources/binLists/src/countNormals_job.sh BAM_LIST OUTDIR
+#   xargs -n 1 sbatch \
+#       seqCNA/resources/binLists/src/countNormals_job.sh OUTDIR <BAM_LIST
 #
-# Temp files stay off the node's /tmp, in a directory of the task that
-# is removed when the task ends, as in bin/runStage.sh.
+# BAM_LIST is a text file with one BAM path per line and nothing else:
+# no header, no blank lines, no comments. Example:
+#
+#   /path/to/normals/s_N001.bam
+#   /path/to/normals/s_N002.bam
+#   /path/to/normals/s_N003.bam
+#
+# The log of each job is SLM/countNormal.<jobid>.out in the directory
+# the job was submitted from.
+#
+# Temp files stay off the node's /tmp, in a directory of the job that
+# is removed when the job ends, as in bin/runStage.sh.
 #
 
 set -eu
 
 if [ "$#" -ne 2 ]; then
-    echo "usage: countNormals_job.sh BAM_LIST OUTDIR  (sbatch --array=1-N)"
+    echo "usage: sbatch countNormals_job.sh OUTDIR BAM"
+    echo "  or:  xargs -n 1 sbatch countNormals_job.sh OUTDIR <BAM_LIST"
+    echo "  BAM_LIST: one BAM path per line; no header, blank lines or comments"
     exit 1
 fi
 
-export TMPDIR=/localscratch/$USER/seqCNA_binList/${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}
+OUTDIR=$1
+BAM=$2
+OUT=$OUTDIR/$(basename "$BAM" .bam).rds
+
+if [ -e "$OUT" ]; then
+    echo "FATAL ERROR: $OUT exists (an earlier build, or two BAMs with the same name)"
+    exit 1
+fi
+
+if [ -z "${SBATCH_SCRIPT_DIR:-}" ]; then
+    echo "FATAL ERROR: SBATCH_SCRIPT_DIR is not set"
+    echo "submit with ~/bin/sbatch, which exports it"
+    exit 1
+fi
+SDIR=$(cd "$SBATCH_SCRIPT_DIR/../../.." && pwd)
+if [ ! -e "$SDIR/getPairedCounts" ]; then
+    echo "FATAL ERROR: no seqCNA checkout at SDIR=[$SDIR]"
+    exit 1
+fi
+
+export TMPDIR=/localscratch/$USER/seqCNA_binList/$SLURM_JOB_ID
 mkdir -p $TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
 
-SDIR=${SEQCNA_SDIR:-$SLURM_SUBMIT_DIR/seqCNA}
-BAM=$(sed -n "${SLURM_ARRAY_TASK_ID}p" $1 | sed 's/[\t,].*$//')
-
-$SDIR/bin/rscript.sh $SDIR/resources/binLists/src/countNormal.R \
-    $BAM $2/$SLURM_ARRAY_TASK_ID.rds
+$SDIR/bin/rscript.sh $SDIR/resources/binLists/src/countNormal.R "$BAM" "$OUT"

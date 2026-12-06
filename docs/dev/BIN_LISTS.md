@@ -76,11 +76,13 @@ Build it again when one of these changes:
 
 ### Before you start
 
-- Work in a directory that holds the checkout as `seqCNA/`, with
-  `module load R/4.5.1_nds` and `Rlib/` built (`seqCNA/00.SETUP.sh`).
-  The jobs inherit the environment. `countNormals_job.sh` finds the
-  code at `$SLURM_SUBMIT_DIR/seqCNA`, or at `$SEQCNA_SDIR` if it is
-  set.
+- `module load R/4.5.1_nds` and build `Rlib/` (`seqCNA/00.SETUP.sh`).
+  The jobs inherit the environment.
+- Submit both jobs with `sbatch` (`~/bin/sbatch`), as `PIPE.sh` is
+  submitted. It exports `SBATCH_SCRIPT_DIR`, from which each job finds
+  the checkout; a job submitted with `/usr/bin/sbatch` stops. The
+  examples below are run from a directory that holds the checkout as
+  `seqCNA/`.
 - Keep the counts on shared storage (`/scratch` or `/data1`), not on
   `/localscratch`: each task writes them on its own node, and step 2
   reads them all. The counts of 1,500 normals take 0.5 GB.
@@ -89,11 +91,6 @@ Build it again when one of these changes:
   BAMs (`chr1`) relabeled, as a seqCNA run writes them to
   `bamRelabel/<base>/<base>__relabel.bam`. `countNormal.R` exits 2
   on other names.
-- The BAM list has one BAM per line and no header, blank lines or
-  comments: line n is array task n, and the array size is the number
-  of lines. Anything after a tab or comma is ignored, so a
-  `PIPE.sh -i` input file can be used once its comments, blank lines
-  and tumor lines are removed.
 - The target BED has no header and the chromosome, start and end in
   its first three columns; rows on contigs other than 1..22 are
   ignored. Remove the `@` header lines of a Picard interval list. With
@@ -106,52 +103,60 @@ Build it again when one of these changes:
 `countNormal.R BAM OUT_RDS` counts one BAM in the 100 bp bins,
 autosomes only, with the seqDNAcopy functions `getPairedCounts` uses,
 and keeps the bins with 10 or more fragments.
-`countNormals_job.sh BAM_LIST OUTDIR` runs it as a Slurm array: task
-n counts line n of the list and writes `OUTDIR/<n>.rds`.
+`countNormals_job.sh OUTDIR BAM` runs it as one Slurm job and writes
+`OUTDIR/<base>.rds`, where `<base>` is the BAM file name without
+`.bam`. Submit one job per BAM of the list with `xargs`:
 
 ```bash
-N=$(wc -l <normalBams.txt)
-/usr/bin/sbatch --array=1-$N -o SLM/%A_%a.out \
-    seqCNA/resources/binLists/src/countNormals_job.sh \
-    normalBams.txt normalCounts
+xargs -n 1 sbatch seqCNA/resources/binLists/src/countNormals_job.sh \
+    normalCounts <normalBams.txt
 ```
 
-The job asks for 12 GB and 1.5 hours per task. On the 1,500 IMPACT505
-normals a task took 64 s and 4.1 GB on average, at most 109 s and
-7.1 GB.
+The BAM list is a text file with one BAM path per line and nothing
+else: no header, no blank lines, no comments. Example:
+
+```text
+/path/to/normals/s_N001.bam
+/path/to/normals/s_N002.bam
+/path/to/normals/s_N003.bam
+```
+
+Slurm accepts about 2 submissions a second, so 1,500 BAMs take about
+12 minutes to submit. `xargs` exits 123 if any `sbatch` failed. Each
+job writes its log to `SLM/countNormal.<jobid>.out`. The job asks for
+12 GB and 1.5 hours. On the 1,500 IMPACT505 normals a job took 64 s
+and 4.1 GB on average, at most 109 s and 7.1 GB.
 
 Use a new, empty `OUTDIR` for each list. Step 2 reads every `.rds` in
 it and does not read the BAM list: a file left from an earlier build
-counts as a normal, and a failed task is a normal left out. Before
-step 2, check that every task completed and that there is one file
-per BAM:
+counts as a normal, and a failed job is a normal left out. A job stops
+if its output exists. Two BAMs with the same file name write one file,
+so the count below is then short. Before step 2, check that every job
+completed and that there is one file per BAM:
 
 ```bash
-sacct -j <arrayid> -X -n -o State | sort | uniq -c   # all COMPLETED
-ls normalCounts | wc -l                              # $N
+grep -L '^done' SLM/countNormal.*.out   # failed jobs; prints nothing if all completed
+ls normalCounts | wc -l                 # the number of BAMs
 ```
 
 ### 2. Build the list
 
 `buildBinList.R COUNTS_DIR TARGETS_BED OUT_TSV_GZ` applies the three
-rules. Submit it; do not run it on a login or interactive node. On
-the 1,500 IMPACT505 normals it took 3 minutes and at most 19 GB;
-memory grows with the number of normals. The `TMPDIR` lines keep R's
-temporary files off the node's `/tmp`, as in `countNormals_job.sh`:
+rules. `buildBinList_job.sh` runs it as one Slurm job, with the same
+arguments; do not run it on a login or interactive node. The job asks
+for 48 GB and 1 hour. On the 1,500 IMPACT505 normals it took 3
+minutes and at most 19 GB; memory grows with the number of normals.
 
 ```bash
-/usr/bin/sbatch -J seqCNA_buildBinList -p cpushort,cmobic_short \
-    -t 01:00:00 -c 1 --mem=48G -o SLM/buildBinList.%j.out --wrap '
-export TMPDIR=/localscratch/$USER/seqCNA_binList/$SLURM_JOB_ID
-mkdir -p $TMPDIR
-trap "rm -rf $TMPDIR" EXIT
-seqCNA/bin/rscript.sh seqCNA/resources/binLists/src/buildBinList.R \
-    normalCounts targets.bed keepBins.tsv.gz'
+sbatch seqCNA/resources/binLists/src/buildBinList_job.sh \
+    normalCounts targets.bed keepBins.tsv.gz
 ```
+
+The log is `SLM/buildBinList.<jobid>.out`.
 
 The defaults are the IMPACT505 values and can be changed with
 `MINBINCOUNT=35 SHARE=0.92 VARIABLE=0.05 PAD=100` after the three
-paths. `MINBINCOUNT` must be the value `seqSegment` uses. Normals
+paths (`... keepBins.tsv.gz SHARE=0.90`). `MINBINCOUNT` must be the value `seqSegment` uses. Normals
 with fewer than half the median number of usable bins are dropped
 first. It also writes `keepBins.bins.tsv.gz`, one row per bin with
 the share of normals in which it is usable, its SD and the three
