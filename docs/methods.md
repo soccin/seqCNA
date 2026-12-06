@@ -178,7 +178,7 @@ plotted.
 
 ### Software
 
-seqCNA 7.2.0 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
+seqCNA 7.2.1 with R 4.5.1, DNAcopy 1.84.0, seqDNAcopy 0.0.4,
 pctGCdata 0.3.0, Rsamtools 2.26.0 and data.table 1.18.6.1. The
 results differ from those of seqCNA 6.x: the baseline is the median
 of the autosomal bins (it was the level of one segment cluster), the

@@ -7,7 +7,12 @@ The format is based on
 project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.2.1] - 2026-12-05
+
+A documentation and delivery release: the delivered `VERSION.txt`, the
+rewritten delivery email, and docs that explain the log2 ratio cutoff
+in copies. The one code change, an inclusive cutoff (`>= 1`), does not
+change the calls in a meaningful way.
 
 ### Added
 - `PIPE.sh` writes `<ProjNo>/VERSION.txt` in the DELIVERABLES stage:
@@ -22,9 +27,9 @@ project adheres to
   `|seg.mean| >= 1` (was `> 1`) in `getGeneCalls.R`. In a pure,
   clonal tumor with a diploid baseline this calls a 1-copy loss
   (log2 1/2 = -1) and a gain to 4 copies (log2 4/2 = 1). Only a
-  segment at exactly 1 or -1 is called differently. The `{RULE}` text
-  of `delivery.sh`, `docs/methods.md`, `docs/output.md` and the usage
-  doc say `>= 1`.
+  segment at exactly 1 or -1 is called differently. The delivery
+  email, `docs/methods.md`, `docs/output.md` and the usage doc say
+  `>= 1`.
 - The delivery email is rewritten: one line per call table, and a new
   `tmpldeliveryEmail_04.txt`, sent with or without calls, gives the
   calling rule and says that the cutoff favors high-purity, clonal
