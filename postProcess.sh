@@ -46,7 +46,7 @@ echo
 
 #
 # MinBins: the size rule of getGeneCalls (MINBINS=), added to the
-# default rule, FDR < 0.05 and |seg.mean| > 1. Not given: no size rule.
+# default rule, FDR < 0.05 and |seg.mean| >= 1. Not given: no size rule.
 #
 minBins=${3:-}
 if [ -n "$minBins" ] && [[ ! "$minBins" =~ ^[0-9]+$ ]]; then

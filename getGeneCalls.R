@@ -96,10 +96,12 @@ getSegFileFromOutDir <- function(odir) {
 }
 
 #
-# Calling rule. MINBINS=0 (default): FDR < QCUT and |seg.mean| >
+# Calling rule. MINBINS=0 (default): FDR < QCUT and |seg.mean| >=
 # LOGR_CUT. MINBINS=n, n > 0: the same, and at least n usable 100 bp
 # bins in the segment. PIPE.sh sets MINBINS for IMPACT505 with its bin
-# list.
+# list. The cutoff is inclusive (>=) so that, in a pure clonal diploid
+# tumor, a 1-copy loss (log2 1/2 = -1) and a gain to 4 copies (log2
+# 4/2 = 1) are called.
 #
 # The number of usable 100 bp bins of each segment is not in the .seg
 # file: seqSegment saves it in the _seqSeg.rda next to it
@@ -177,11 +179,11 @@ LOGR_CUT=1
 
 if(MINBINS>0) {
     ffCalled <- as_tibble(ff) %>%
-        filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT & num.bins100>=MINBINS) %>%
+        filter(FDR<QCUT & abs(seg.mean)>=LOGR_CUT & num.bins100>=MINBINS) %>%
         select(-num.bins100)
 } else {
     ffCalled <- as_tibble(ff) %>%
-        filter(FDR<QCUT & abs(seg.mean)>LOGR_CUT)
+        filter(FDR<QCUT & abs(seg.mean)>=LOGR_CUT)
 }
 
 geneEvents <- ffCalled %>%

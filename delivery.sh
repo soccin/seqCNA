@@ -389,9 +389,9 @@ sedValue() {
 #
 MINBINS=$(getKey MINBINS)
 if [ -n "$MINBINS" ]; then
-    RULE="the FDR < 0.05, abs(log2R) > 1 and the segment has at least $MINBINS usable 100 bp bins"
+    RULE="the FDR < 0.05, abs(log2R) >= 1 and the segment has at least $MINBINS usable 100 bp bins"
 else
-    RULE="the FDR < 0.05 and abs(log2R) > 1"
+    RULE="the FDR < 0.05 and abs(log2R) >= 1"
 fi
 
 fillTemplate() {

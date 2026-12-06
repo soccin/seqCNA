@@ -17,6 +17,15 @@ project adheres to
   before this change needs the file before it can be delivered.
   Described in `docs/output.md`.
 
+### Changed
+- The gene-call cutoff on the log2 ratio is inclusive:
+  `|seg.mean| >= 1` (was `> 1`) in `getGeneCalls.R`. In a pure,
+  clonal tumor with a diploid baseline this calls a 1-copy loss
+  (log2 1/2 = -1) and a gain to 4 copies (log2 4/2 = 1). Only a
+  segment at exactly 1 or -1 is called differently. The `{RULE}` text
+  of `delivery.sh`, `docs/methods.md`, `docs/output.md` and the usage
+  doc say `>= 1`.
+
 ### Not tested
 - `VERSION.txt` has not been written by a `PIPE.sh` run or delivered
   by `delivery.sh`.
