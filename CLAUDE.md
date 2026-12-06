@@ -238,12 +238,14 @@ After the pipeline:
   the first `README.txt` or `REQUEST.txt` (newer projects; same
   `Key: value` lines) going up to `Proj_<no>`, `README.txt` first in
   each folder, as in adagio; there is no fallback to `README.md`. The email is built from `tmpldeliveryEmail_01.txt`,
-  then `_02` (call tables) or `_03` (no significant calls), then `_99`,
-  with `{PROJNO}`, `{RUNDIR}`, `{VERSION}` and `{RULE}` filled in.
-  `{RULE}` is the calling rule of the run, from `MINBINS=` in
-  `00.RUNSTATUS.txt`: "the FDR < 0.05 and abs(log2R) >= 1", and for
-  IMPACT505 the size rule added to it. Keep the two texts in
-  `delivery.sh` in step with `getGeneCalls.R`.
+  then `_02` (call tables) or `_03` (no significant calls), then `_04`
+  (the calling rule and what the cutoff means), then `_99`, with
+  `{PROJNO}`, `{RUNDIR}`, `{VERSION}`, `{FDR_CUT}`, `{LOGR_CUT}` and
+  `{SIZE_RULE}` filled in. `FDR_CUT=0.05` and `LOGR_CUT=1` are set in
+  `delivery.sh`; keep them in step with `QCUT` and `LOGR_CUT` of
+  `getGeneCalls.R`. `{SIZE_RULE}` is ", and passes a minimum segment
+  size rule (see methods.pdf)" when `MINBINS=` in `00.RUNSTATUS.txt`
+  is set (IMPACT505), else empty.
   `DELIVERY_ZIP.md` is the email to use, by hand, when the results go
   out as a ZIP attachment. The templates and `DELIVERY_ZIP.md` are not
   wrapped: each paragraph and list item is one line, so that the email

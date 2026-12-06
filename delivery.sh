@@ -382,23 +382,30 @@ sedValue() {
 }
 
 #
-# The calling rule of the run, for {RULE}: MINBINS= in the status file
-# (set by PIPE.sh for IMPACT505 with its bin list; getGeneCalls
-# MINBINS=). Empty or absent, as in runs of other assays and of older
-# versions: the FDR and level rule alone.
+# The calling rule of the run, for {FDR_CUT}, {LOGR_CUT} and
+# {SIZE_RULE} in tmpldeliveryEmail_04.txt. FDR_CUT and LOGR_CUT are
+# QCUT and LOGR_CUT of getGeneCalls.R; keep them in step. The size
+# rule comes from MINBINS= in the status file (set by PIPE.sh for
+# IMPACT505 with its bin list; getGeneCalls MINBINS=). Empty or
+# absent, as in runs of other assays and of older versions: no size
+# rule, and {SIZE_RULE} is empty.
 #
+FDR_CUT=0.05
+LOGR_CUT=1
 MINBINS=$(getKey MINBINS)
 if [ -n "$MINBINS" ]; then
-    RULE="the FDR < 0.05, abs(log2R) >= 1 and the segment has at least $MINBINS usable 100 bp bins"
+    SIZE_RULE=", and passes a minimum segment size rule (see methods.pdf)"
 else
-    RULE="the FDR < 0.05 and abs(log2R) >= 1"
+    SIZE_RULE=""
 fi
 
 fillTemplate() {
     sed -e "s/{PROJNO}/$(sedValue "$PROJNO")/g" \
         -e "s/{RUNDIR}/$(sedValue "$CURRDIR")/g" \
         -e "s/{VERSION}/$(sedValue "$VERSION")/g" \
-        -e "s/{RULE}/$(sedValue "$RULE")/g" \
+        -e "s/{FDR_CUT}/$(sedValue "$FDR_CUT")/g" \
+        -e "s/{LOGR_CUT}/$(sedValue "$LOGR_CUT")/g" \
+        -e "s/{SIZE_RULE}/$(sedValue "$SIZE_RULE")/g" \
         "$SDIR/$1"
 }
 
@@ -412,6 +419,7 @@ echo
     else
         fillTemplate tmpldeliveryEmail_03.txt
     fi
+    fillTemplate tmpldeliveryEmail_04.txt
     fillTemplate tmpldeliveryEmail_99.txt
 } | tee "$EMAIL"
 echo "========================================================================="

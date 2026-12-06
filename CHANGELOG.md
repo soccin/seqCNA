@@ -25,8 +25,16 @@ project adheres to
   segment at exactly 1 or -1 is called differently. The `{RULE}` text
   of `delivery.sh`, `docs/methods.md`, `docs/output.md` and the usage
   doc say `>= 1`.
+- The delivery email is rewritten: one line per call table, and a new
+  `tmpldeliveryEmail_04.txt`, sent with or without calls, gives the
+  calling rule and says that the cutoff favors high-purity, clonal
+  tumors. `{RULE}` is replaced by `{FDR_CUT}`, `{LOGR_CUT}` and
+  `{SIZE_RULE}`. `DELIVERY_ZIP.md` has the same text.
+  `docs/methods.md` and `docs/output.md` explain the cutoff in copies.
 
 ### Not tested
+- The new email has not been written by a `delivery.sh` run; it was
+  checked by rendering the templates with a copy of its code.
 - `VERSION.txt` has not been written by a `PIPE.sh` run or delivered
   by `delivery.sh`.
 
